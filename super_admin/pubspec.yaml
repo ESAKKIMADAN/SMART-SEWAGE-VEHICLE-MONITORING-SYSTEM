@@ -1,0 +1,22 @@
+name: super_admin
+description: "Collector Office Super Admin website - Smart Sewage Vehicle Monitoring System."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.1.0
+  supabase_flutter: ^2.18.3
+  flutter_map: ^8.3.2
+  latlong2: ^0.10.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
