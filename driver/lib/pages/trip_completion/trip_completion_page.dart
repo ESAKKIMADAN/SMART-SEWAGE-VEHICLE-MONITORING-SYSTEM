@@ -52,6 +52,13 @@ class TripCompletionPage extends StatelessWidget {
                                 ],
                               ),
                               const SizedBox(height: 6),
+                              if (trip.startLat != null &&
+                                  trip.startLng != null)
+                                KeyValueRow(
+                                  label: s.startedFrom,
+                                  value:
+                                      '${trip.startLat!.toStringAsFixed(5)}, ${trip.startLng!.toStringAsFixed(5)}',
+                                ),
                               KeyValueRow(
                                 label: s.customerPlace,
                                 value: trip.collectionLocation,

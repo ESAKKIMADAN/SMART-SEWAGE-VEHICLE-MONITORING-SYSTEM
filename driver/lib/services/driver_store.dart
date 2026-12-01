@@ -150,7 +150,7 @@ class DriverStore extends ChangeNotifier {
     );
   }
 
-  /// Distance in meters from current GPS to the active trip's collection point.
+  /// Distance in meters from current GPS to the active trip's client house.
   double? get distanceToCollectionMeters {
     final gps = _currentGps;
     final trip = activeTrip;
@@ -167,6 +167,17 @@ class DriverStore extends ChangeNotifier {
       longitudeB: trip.collectionLng!,
     );
   }
+
+  /// True only when the vehicle GPS is inside the client house geofence.
+  bool get isAtClientLocation {
+    final trip = activeTrip;
+    final dist = distanceToCollectionMeters;
+    if (trip == null || dist == null) return false;
+    return dist <= trip.collectionGeofenceMeters;
+  }
+
+  /// True only when the vehicle GPS is inside the allocated disposal geofence.
+  bool get isAtDisposalLocation => activeDisposalGeofence?.isInside ?? false;
 
   void clearMessages() {
     _errorMessage = null;
@@ -322,9 +333,17 @@ class DriverStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Starts a scheduled work trip and turns on GPS tracking.
+  /// Starts a scheduled work trip, records start GPS coordinates, and turns on
+  /// live GPS tracking.
   Future<bool> startWorkTrip(TripModel trip) async {
-    final ok = await transitionTrip(trip, TripStatus.started);
+    final startLat = _currentGps?.latitude ?? _vehicle?.lastKnownLat;
+    final startLng = _currentGps?.longitude ?? _vehicle?.lastKnownLng;
+    final tripWithStart = trip.copyWith(
+      startLat: trip.startLat ?? startLat,
+      startLng: trip.startLng ?? startLng,
+    );
+
+    final ok = await transitionTrip(tripWithStart, TripStatus.started);
     if (!ok) return false;
     _lastMlVerification = null;
     unawaited(_startTrackingSafely());
@@ -343,9 +362,18 @@ class DriverStore extends ChangeNotifier {
     }
   }
 
-  /// Marks customer collection work as done and moves trip to transit toward
-  /// the assigned disposal/release location.
+  /// Marks client collection/drop work as done ONLY if driver is at the client
+  /// house coordinates. Moves trip to transit toward the allocated disposal site.
   Future<bool> markCustomerWorkDone(TripModel trip) async {
+    if (!isAtClientLocation) {
+      final dist = distanceToCollectionMeters;
+      _errorMessage = dist == null
+          ? 'Waiting for GPS fix at client house location.'
+          : 'You have not reached the client house (${GeoUtils.formatDistance(dist)} away, must be within ${trip.collectionGeofenceMeters.round()} m).';
+      notifyListeners();
+      return false;
+    }
+
     if (trip.status == TripStatus.started) {
       final collected = await transitionTrip(
         trip,
@@ -359,6 +387,40 @@ class DriverStore extends ChangeNotifier {
       return transitionTrip(trip, TripStatus.inTransit);
     }
     return false;
+  }
+
+  /// Marks arrival at the allocated disposal/release place ONLY when GPS is
+  /// inside that disposal site's geofence.
+  Future<bool> markReachedDisposalPlace(TripModel trip) async {
+    if (!isAtDisposalLocation) {
+      final geofence = activeDisposalGeofence;
+      _errorMessage = geofence == null
+          ? 'Waiting for GPS fix at allocated release place.'
+          : 'Reach ${geofence.location.name} first (${GeoUtils.formatDistance(geofence.distanceMeters)} away, limit ${geofence.location.geofenceRadiusMeters.round()} m).';
+      notifyListeners();
+      return false;
+    }
+    return transitionTrip(trip, TripStatus.disposalPending);
+  }
+
+  /// Completes the trip ONLY when at the allocated disposal site with a
+  /// live ML-verified photo.
+  Future<bool> finishTrip(TripModel trip) async {
+    if (!isAtDisposalLocation) {
+      final geofence = activeDisposalGeofence;
+      _errorMessage = geofence == null
+          ? 'GPS check failed: must be at allocated release place to finish.'
+          : 'Cannot finish outside ${geofence.location.name} (${GeoUtils.formatDistance(geofence.distanceMeters)} away).';
+      notifyListeners();
+      return false;
+    }
+    if (!trip.hasDisposalPhoto || !trip.mlVerified) {
+      _errorMessage =
+          'Take and ML-verify a live photo at the release place before finishing.';
+      notifyListeners();
+      return false;
+    }
+    return transitionTrip(trip, TripStatus.completed);
   }
 
   Future<void> refreshData() async {

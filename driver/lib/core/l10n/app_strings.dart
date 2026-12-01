@@ -76,7 +76,20 @@ class AppStrings {
   // Page 2: Map & Guided Workflow
   String get routeMap => t('Route Map', 'வழி வரைபடம்');
   String get openGoogleMaps => t('Google Maps', 'கூகுள் மேப்');
-  String get workDoneButton => t('Work Done', 'வேலை முடிந்தது');
+  String get startedFrom => t('Started At', 'தொடங்கிய இடம்');
+  String get workDoneButton => t('Dropped / Work Done', 'எடுத்தாச்சு / வேலை முடிந்தது');
+  String get reachClientFirst => t(
+        'Reach client house coordinates to unlock',
+        'வாடிக்கையாளர் இடத்தை அடைந்த பின்பே அழுத்த முடியும்',
+      );
+  String get reachDisposalFirst => t(
+        'Reach allocated release place to unlock',
+        'ஒதுக்கிய கழிவு இடத்தை அடைந்த பின்பே அழுத்த முடியும்',
+      );
+  String get atClientPlace =>
+      t('At Client House', 'வாடிக்கையாளர் இடத்தில் உள்ளது');
+  String get notAtClientPlace =>
+      t('Heading to Client', 'வாடிக்கையாளர் இடத்திற்கு செல்கிறது');
   String get reachedPlaceButton =>
       t('Reached Release Place', 'இறக்கும் இடம் வந்தது');
   String get takePictureButton =>

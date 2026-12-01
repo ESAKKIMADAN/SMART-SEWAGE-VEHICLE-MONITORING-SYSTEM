@@ -18,7 +18,7 @@ class LocalDriverRepository implements DriverBackendRepository {
 
   final SharedPreferences _prefs;
 
-  static const String _storageKey = 'driver_local_backend_v3';
+  static const String _storageKey = 'driver_local_backend_v4';
 
   @override
   String get backendLabel => 'Local Persistent Backend (Demo / Offline)';
@@ -230,8 +230,8 @@ class LocalDriverRepository implements DriverBackendRepository {
       insuranceExpiry: now.add(const Duration(days: 95)),
       fitnessExpiry: now.add(const Duration(days: 22)),
       status: VehicleStatus.assigned,
-      lastKnownLat: 12.6921,
-      lastKnownLng: 79.9760,
+      lastKnownLat: 12.6995,
+      lastKnownLng: 79.9685,
       lastLocationUpdate: now.subtract(const Duration(minutes: 4)),
     );
 

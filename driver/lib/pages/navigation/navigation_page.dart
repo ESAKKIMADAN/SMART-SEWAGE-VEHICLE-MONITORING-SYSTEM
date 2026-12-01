@@ -220,6 +220,12 @@ class _NavigationPageState extends State<NavigationPage> {
     final targetLatLng = isHeadingToCustomer
         ? (customerLatLng ?? disposalLatLng)
         : disposalLatLng;
+    final clientDistance = store.distanceToCollectionMeters;
+    final atClient = store.isAtClientLocation;
+    final atDisposal = store.isAtDisposalLocation;
+    final startLatLng = trip.startLat != null && trip.startLng != null
+        ? LatLng(trip.startLat!, trip.startLng!)
+        : null;
 
     return ListView(
       padding: const EdgeInsets.all(12),
@@ -243,6 +249,15 @@ class _NavigationPageState extends State<NavigationPage> {
                 if (disposalLatLng != null && disposal != null)
                   CircleLayer(
                     circles: [
+                      if (customerLatLng != null)
+                        CircleMarker(
+                          point: customerLatLng,
+                          radius: trip.collectionGeofenceMeters,
+                          useRadiusInMeter: true,
+                          color: Colors.orange.withValues(alpha: 0.16),
+                          borderColor: Colors.orange.shade700,
+                          borderStrokeWidth: 2,
+                        ),
                       CircleMarker(
                         point: disposalLatLng,
                         radius: disposal.geofenceRadiusMeters,
@@ -257,6 +272,7 @@ class _NavigationPageState extends State<NavigationPage> {
                   polylines: [
                     Polyline(
                       points: [
+                        ?startLatLng,
                         vehicleLatLng,
                         ?customerLatLng,
                         ?disposalLatLng,
@@ -337,15 +353,27 @@ class _NavigationPageState extends State<NavigationPage> {
         // Guided Trip Step Card
         SectionCard(
           title: '${trip.tripCode} • ${s.tripStatusLabel(trip.status)}',
-          trailing: geofence == null
-              ? null
-              : StatusChip(
-                  label: geofence.isInside ? s.insidePlace : s.outsidePlace,
-                  color: geofence.isInside ? Colors.green : Colors.orange,
-                ),
+          trailing: isHeadingToCustomer
+              ? StatusChip(
+                  label: atClient ? s.atClientPlace : s.notAtClientPlace,
+                  color: atClient ? Colors.green : Colors.orange,
+                )
+              : (geofence == null
+                  ? null
+                  : StatusChip(
+                      label:
+                          atDisposal ? s.insidePlace : s.outsidePlace,
+                      color: atDisposal ? Colors.green : Colors.orange,
+                    )),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (trip.startLat != null && trip.startLng != null)
+                KeyValueRow(
+                  label: s.startedFrom,
+                  value:
+                      '${trip.startLat!.toStringAsFixed(5)}, ${trip.startLng!.toStringAsFixed(5)} (${formatDateTime(trip.startedAt)})',
+                ),
               KeyValueRow(
                 label: s.customerPlace,
                 value: trip.collectionLocation,
@@ -354,10 +382,19 @@ class _NavigationPageState extends State<NavigationPage> {
                 label: s.releasePlace,
                 value: trip.disposalLocationName,
               ),
-              if (geofence != null)
+              if (isHeadingToCustomer && clientDistance != null)
                 KeyValueRow(
                   label: s.distance,
-                  value: GeoUtils.formatDistance(geofence.distanceMeters),
+                  value:
+                      '${GeoUtils.formatDistance(clientDistance)} (<= ${trip.collectionGeofenceMeters.round()} m)',
+                  valueColor: atClient ? Colors.green : Colors.orange.shade800,
+                )
+              else if (geofence != null)
+                KeyValueRow(
+                  label: s.distance,
+                  value:
+                      '${GeoUtils.formatDistance(geofence.distanceMeters)} (<= ${geofence.location.geofenceRadiusMeters.round()} m)',
+                  valueColor: atDisposal ? Colors.green : Colors.orange.shade800,
                 ),
               const SizedBox(height: 12),
 
@@ -372,25 +409,71 @@ class _NavigationPageState extends State<NavigationPage> {
                   ),
                 ),
 
-              // Step A: At Customer Place -> Work Done
-              if (trip.status == TripStatus.started)
+              // Step A: At Client House -> Dropped / Work Done (locked until reached)
+              if (trip.status == TripStatus.started) ...[
+                if (!atClient)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      s.reachClientFirst,
+                      style: TextStyle(
+                        color: Colors.orange.shade900,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                if (!atClient &&
+                    customerLatLng != null &&
+                    kIsWeb &&
+                    !store.repository.isRemote)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: OutlinedButton(
+                      onPressed: () => store.emitSimulatedPoint(
+                        latitude: customerLatLng.latitude,
+                        longitude: customerLatLng.longitude,
+                        speedMps: 1.0,
+                      ),
+                      child: Text(
+                        s.t(
+                          'Demo: Arrive at Client House',
+                          'டெமோ: வாடிக்கையாளர் வீட்டை அடைந்ததாகக் காட்டு',
+                        ),
+                      ),
+                    ),
+                  ),
                 SizedBox(
                   height: 48,
                   child: FilledButton.icon(
-                    onPressed: store.isBusy
+                    onPressed: (store.isBusy || !atClient)
                         ? null
                         : () => store.markCustomerWorkDone(trip),
-                    icon: const Icon(Icons.check),
+                    icon: Icon(atClient ? Icons.check : Icons.lock),
                     label: Text(
                       s.workDoneButton,
                       style: const TextStyle(fontSize: 16),
                     ),
                   ),
                 ),
+              ],
 
-              // Step B: Going to Release Place -> Reached Release Place
+              // Step B: Going to Allocated Release Place -> Reached Place (locked until reached)
               if (isHeadingToDisposal) ...[
-                if (disposal != null && kIsWeb)
+                if (!atDisposal)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      s.reachDisposalFirst,
+                      style: TextStyle(
+                        color: Colors.orange.shade900,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                if (!atDisposal &&
+                    disposal != null &&
+                    kIsWeb &&
+                    !store.repository.isRemote)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: OutlinedButton(
@@ -410,13 +493,10 @@ class _NavigationPageState extends State<NavigationPage> {
                 SizedBox(
                   height: 48,
                   child: FilledButton.icon(
-                    onPressed: store.isBusy
+                    onPressed: (store.isBusy || !atDisposal)
                         ? null
-                        : () => store.transitionTrip(
-                              trip,
-                              TripStatus.disposalPending,
-                            ),
-                    icon: const Icon(Icons.place),
+                        : () => store.markReachedDisposalPlace(trip),
+                    icon: Icon(atDisposal ? Icons.place : Icons.lock),
                     label: Text(
                       s.reachedPlaceButton,
                       style: const TextStyle(fontSize: 15),
@@ -425,21 +505,34 @@ class _NavigationPageState extends State<NavigationPage> {
                 ),
               ],
 
-              // Step C: At Release Place -> Take Live Picture + ML Recognition -> Finish
+              // Step C: At Allocated Release Place -> Live Photo + ML Check + Finish
               if (isAtDisposalPhotoStep) ...[
+                if (!atDisposal)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      s.reachDisposalFirst,
+                      style: TextStyle(
+                        color: Colors.red.shade800,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
                 if (!trip.hasDisposalPhoto) ...[
                   SizedBox(
                     height: 48,
                     child: FilledButton.icon(
-                      onPressed: store.isBusy ? null : _captureLivePicture,
-                      icon: const Icon(Icons.camera_alt),
+                      onPressed: (store.isBusy || !atDisposal)
+                          ? null
+                          : _captureLivePicture,
+                      icon: Icon(atDisposal ? Icons.camera_alt : Icons.lock),
                       label: Text(
                         s.takePictureButton,
                         style: const TextStyle(fontSize: 16),
                       ),
                     ),
                   ),
-                  if (kIsWeb && !store.repository.isRemote)
+                  if (atDisposal && kIsWeb && !store.repository.isRemote)
                     Align(
                       alignment: Alignment.centerRight,
                       child: TextButton(
@@ -468,8 +561,9 @@ class _NavigationPageState extends State<NavigationPage> {
                     SizedBox(
                       height: 46,
                       child: FilledButton.icon(
-                        onPressed:
-                            store.isBusy ? null : () => _verifyAndUpload(trip),
+                        onPressed: (store.isBusy || !atDisposal)
+                            ? null
+                            : () => _verifyAndUpload(trip),
                         icon: const Icon(Icons.verified),
                         label: Text(s.verifyAndUpload),
                       ),
@@ -484,17 +578,19 @@ class _NavigationPageState extends State<NavigationPage> {
                       style: FilledButton.styleFrom(
                         backgroundColor: Colors.green.shade700,
                       ),
-                      onPressed: store.isBusy ||
-                              (geofence != null && !geofence.isInside)
+                      onPressed: (store.isBusy ||
+                              !atDisposal ||
+                              !trip.mlVerified)
                           ? null
                           : () async {
-                              final ok = await store.transitionTrip(
-                                trip,
-                                TripStatus.completed,
-                              );
+                              final ok = await store.finishTrip(trip);
                               if (ok) widget.onTripFinished();
                             },
-                      icon: const Icon(Icons.task_alt),
+                      icon: Icon(
+                        (atDisposal && trip.mlVerified)
+                            ? Icons.task_alt
+                            : Icons.lock,
+                      ),
                       label: Text(
                         s.finishButton,
                         style: const TextStyle(fontSize: 16),

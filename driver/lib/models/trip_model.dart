@@ -62,6 +62,9 @@ class TripModel {
     required this.collectionLocation,
     this.collectionLat,
     this.collectionLng,
+    this.collectionGeofenceMeters = 150,
+    this.startLat,
+    this.startLng,
     required this.disposalLocationId,
     required this.disposalLocationName,
     required this.scheduledAt,
@@ -92,6 +95,9 @@ class TripModel {
   final String collectionLocation;
   final double? collectionLat;
   final double? collectionLng;
+  final double collectionGeofenceMeters;
+  final double? startLat;
+  final double? startLng;
   final String disposalLocationId;
   final String disposalLocationName;
   final DateTime scheduledAt;
@@ -126,6 +132,9 @@ class TripModel {
     String? collectionLocation,
     double? collectionLat,
     double? collectionLng,
+    double? collectionGeofenceMeters,
+    double? startLat,
+    double? startLng,
     String? disposalLocationId,
     String? disposalLocationName,
     DateTime? scheduledAt,
@@ -156,6 +165,10 @@ class TripModel {
       collectionLocation: collectionLocation ?? this.collectionLocation,
       collectionLat: collectionLat ?? this.collectionLat,
       collectionLng: collectionLng ?? this.collectionLng,
+      collectionGeofenceMeters:
+          collectionGeofenceMeters ?? this.collectionGeofenceMeters,
+      startLat: startLat ?? this.startLat,
+      startLng: startLng ?? this.startLng,
       disposalLocationId: disposalLocationId ?? this.disposalLocationId,
       disposalLocationName: disposalLocationName ?? this.disposalLocationName,
       scheduledAt: scheduledAt ?? this.scheduledAt,
@@ -189,6 +202,10 @@ class TripModel {
       collectionLocation: json['collection_location'] as String,
       collectionLat: (json['collection_lat'] as num?)?.toDouble(),
       collectionLng: (json['collection_lng'] as num?)?.toDouble(),
+      collectionGeofenceMeters:
+          (json['collection_geofence_meters'] as num?)?.toDouble() ?? 150,
+      startLat: (json['start_lat'] as num?)?.toDouble(),
+      startLng: (json['start_lng'] as num?)?.toDouble(),
       disposalLocationId: json['disposal_location_id'] as String,
       disposalLocationName: json['disposal_location_name'] as String,
       scheduledAt: DateTime.parse(json['scheduled_at'] as String),
@@ -229,6 +246,9 @@ class TripModel {
         'collection_location': collectionLocation,
         'collection_lat': collectionLat,
         'collection_lng': collectionLng,
+        'collection_geofence_meters': collectionGeofenceMeters,
+        'start_lat': startLat,
+        'start_lng': startLng,
         'disposal_location_id': disposalLocationId,
         'disposal_location_name': disposalLocationName,
         'scheduled_at': scheduledAt.toIso8601String(),

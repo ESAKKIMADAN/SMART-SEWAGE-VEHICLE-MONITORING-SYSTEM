@@ -256,19 +256,49 @@ void main() {
       expect(store.vehicle?.ownerPhone, '+91 98400 77889');
       expect(store.vehicle?.ownerEmail, 'chengalpattu.fleet@gmail.com');
 
-      // Start scheduled trip -> customer work done -> transit to disposal
+      // Start scheduled trip -> records start coordinates (Depot 12.6995, 79.9685)
       await store.startWorkTrip(store.scheduledTrips.first);
       expect(store.activeTrip!.status, TripStatus.started);
-      await store.markCustomerWorkDone(store.activeTrip!);
+      expect(store.activeTrip!.startLat, 12.6995);
+      expect(store.activeTrip!.startLng, 79.9685);
+
+      // Blocked from marking work done while not at client house
+      expect(store.isAtClientLocation, isFalse);
+      expect(await store.markCustomerWorkDone(store.activeTrip!), isFalse);
+
+      // Arrive at client house -> work done unlocked
+      await store.emitSimulatedPoint(
+        latitude: store.activeTrip!.collectionLat!,
+        longitude: store.activeTrip!.collectionLng!,
+        speedMps: 1.0,
+      );
+      expect(store.isAtClientLocation, isTrue);
+      expect(await store.markCustomerWorkDone(store.activeTrip!), isTrue);
       expect(store.activeTrip!.status, TripStatus.inTransit);
 
-      // Move inside disposal geofence & upload live photo -> ML verified
+      // Blocked from reaching release place, taking photo, or finishing while outside disposal geofence
+      expect(store.isAtDisposalLocation, isFalse);
+      expect(await store.markReachedDisposalPlace(store.activeTrip!), isFalse);
+      expect(
+        await store.uploadDisposalPhoto(
+          trip: store.activeTrip!,
+          imageBytes: Uint8List.fromList(List.filled(32, 9)),
+          fileName: 'outside.jpg',
+        ),
+        isFalse,
+      );
+
+      // Move inside disposal geofence -> reached, live photo ML verified, and finish unlocked
       final disposal = store.activeDisposalLocation!;
       await store.emitSimulatedPoint(
         latitude: disposal.latitude,
         longitude: disposal.longitude,
         speedMps: 2.0,
       );
+      expect(store.isAtDisposalLocation, isTrue);
+      expect(await store.markReachedDisposalPlace(store.activeTrip!), isTrue);
+      expect(store.activeTrip!.status, TripStatus.disposalPending);
+
       final uploaded = await store.uploadDisposalPhoto(
         trip: store.activeTrip!,
         imageBytes: Uint8List.fromList(List.filled(32, 9)),
@@ -276,13 +306,9 @@ void main() {
       );
       expect(uploaded, isTrue);
       expect(store.activeTrip!.mlVerified, isTrue);
-      expect(store.activeTrip!.status, TripStatus.disposalPending);
 
-      // Finish trip -> moves to completedTrips (Old Logs)
-      expect(
-        await store.transitionTrip(store.activeTrip!, TripStatus.completed),
-        isTrue,
-      );
+      // Finish trip strictly via finishTrip -> moves to completedTrips (Old Logs)
+      expect(await store.finishTrip(store.activeTrip!), isTrue);
       expect(store.completedTrips.any((t) => t.tripCode == 'TRP-CGL-101'), isTrue);
     });
   });
@@ -318,8 +344,12 @@ void main() {
       await tester.tap(find.text('Start').first);
       await tester.pumpAndSettle();
 
-      // Page 2: Map shows Work Done button
-      expect(find.text('Work Done'), findsOneWidget);
+      // Page 2: Map shows Dropped / Work Done locked until client house reached
+      expect(find.text('Dropped / Work Done'), findsOneWidget);
+      expect(
+        find.text('Reach client house coordinates to unlock'),
+        findsOneWidget,
+      );
 
       // Page 3: Old Logs shows previous completed trip TRP-CGL-098
       await tester.tap(find.text('Old Logs'));
