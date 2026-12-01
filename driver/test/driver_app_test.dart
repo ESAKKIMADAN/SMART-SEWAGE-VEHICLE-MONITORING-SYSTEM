@@ -373,6 +373,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Page 2: Map shows Dropped / Work Done locked until client house reached
+      await tester.ensureVisible(find.text('Dropped / Work Done'));
       expect(find.text('Dropped / Work Done'), findsOneWidget);
       expect(
         find.text('Reach client house coordinates to unlock'),

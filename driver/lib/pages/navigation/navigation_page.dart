@@ -34,6 +34,7 @@ class _NavigationPageState extends State<NavigationPage> {
   final ImagePicker _picker = ImagePicker();
   final MapController _mapController = MapController();
   bool _mapReady = false;
+  bool _isMapExpanded = false;
   LatLng? _lastCenteredPoint;
   Uint8List? _capturedBytes;
   String? _capturedName;
@@ -248,14 +249,19 @@ class _NavigationPageState extends State<NavigationPage> {
       });
     }
 
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    final mapHeight = _isMapExpanded
+        ? (screenHeight * 0.72).clamp(420.0, 680.0)
+        : (screenHeight * 0.45).clamp(340.0, 480.0);
+
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
-        // Visual Route Map with auto-centering and manual Update My GPS button
+        // Visual Route Map with auto-centering, expand toggle, and Update My GPS button
         ClipRRect(
           borderRadius: BorderRadius.circular(12),
           child: SizedBox(
-            height: 195,
+            height: mapHeight,
             child: Stack(
               children: [
                 FlutterMap(
@@ -358,6 +364,20 @@ class _NavigationPageState extends State<NavigationPage> {
                       ],
                     ),
                   ],
+                ),
+                Positioned(
+                  top: 8,
+                  left: 8,
+                  child: IconButton.filledTonal(
+                    tooltip: _isMapExpanded ? 'Normal Map' : 'Expand Map',
+                    onPressed: () =>
+                        setState(() => _isMapExpanded = !_isMapExpanded),
+                    icon: Icon(
+                      _isMapExpanded
+                          ? Icons.fullscreen_exit
+                          : Icons.fullscreen,
+                    ),
+                  ),
                 ),
                 Positioned(
                   top: 8,
