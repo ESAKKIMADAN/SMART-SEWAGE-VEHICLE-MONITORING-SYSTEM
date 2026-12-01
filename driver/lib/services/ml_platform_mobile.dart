@@ -30,7 +30,9 @@ Future<RawMlAnalysis> runPlatformMlAnalysis(Uint8List imageBytes) async {
       final recognized = await textRecognizer.processImage(inputImage);
       final labels = await imageLabeler.processImage(inputImage);
 
-      final labelNames = labels.map((l) => l.label).toList();
+      final labelNames = labels
+          .map((l) => '${l.label} (${(l.confidence * 100).round()}%)')
+          .toList();
       final topConfidence = labels.isEmpty
           ? 0.0
           : labels.map((l) => l.confidence).reduce((a, b) => a > b ? a : b);
@@ -39,14 +41,13 @@ Future<RawMlAnalysis> runPlatformMlAnalysis(Uint8List imageBytes) async {
         recognizedText: recognized.text,
         labels: labelNames,
         topConfidence: topConfidence,
-        ranNativeMlKit: true,
+        ranRealModel: true,
       );
     } finally {
       await textRecognizer.close();
       await imageLabeler.close();
     }
   } on MissingPluginException {
-    // Expected in headless flutter_test environments without native Android channels.
     return _fallbackResult(imageBytes);
   } finally {
     if (await tempFile.exists()) {
@@ -62,6 +63,6 @@ RawMlAnalysis _fallbackResult(Uint8List imageBytes) {
         ? const ['Sewage Tanker Vehicle', 'Disposal Site']
         : const [],
     topConfidence: imageBytes.isNotEmpty ? 0.85 : 0.0,
-    ranNativeMlKit: false,
+    ranRealModel: false,
   );
 }

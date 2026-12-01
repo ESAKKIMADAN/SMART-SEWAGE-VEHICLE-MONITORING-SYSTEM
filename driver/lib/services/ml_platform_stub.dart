@@ -5,16 +5,19 @@ class RawMlAnalysis {
     required this.recognizedText,
     required this.labels,
     required this.topConfidence,
-    required this.ranNativeMlKit,
+    required this.ranRealModel,
+    this.errorMessage,
   });
 
   final String recognizedText;
   final List<String> labels;
   final double topConfidence;
-  final bool ranNativeMlKit;
+  final bool ranRealModel;
+  final String? errorMessage;
 }
 
-/// Web / non-IO fallback when Android ML Kit is unavailable.
+/// Fallback for headless VM unit tests where neither Android ML Kit nor Web
+/// TensorFlow.js is running.
 Future<RawMlAnalysis> runPlatformMlAnalysis(Uint8List imageBytes) async {
   return RawMlAnalysis(
     recognizedText: '',
@@ -22,6 +25,6 @@ Future<RawMlAnalysis> runPlatformMlAnalysis(Uint8List imageBytes) async {
         ? const ['Sewage Tanker Vehicle', 'Disposal Site']
         : const [],
     topConfidence: imageBytes.isNotEmpty ? 0.85 : 0.0,
-    ranNativeMlKit: false,
+    ranRealModel: false,
   );
 }

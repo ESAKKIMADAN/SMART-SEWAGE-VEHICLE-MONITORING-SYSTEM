@@ -645,6 +645,10 @@ class _NavigationPageState extends State<NavigationPage> {
                       ),
                     ),
                   ],
+                  if (store.lastMlVerification != null) ...[
+                    const SizedBox(height: 10),
+                    _MlVerificationBox(store: store, trip: trip),
+                  ],
                 ] else ...[
                   _MlVerificationBox(store: store, trip: trip),
                   const SizedBox(height: 12),
@@ -743,7 +747,13 @@ class _MlVerificationBox extends StatelessWidget {
               ),
             ],
           ),
-          if (trip.mlLabels.isNotEmpty) ...[
+          if (ml != null && ml.detectedLabels.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              'ML: ${ml.detectedLabels.join(', ')}',
+              style: TextStyle(fontSize: 12, color: Colors.grey.shade800),
+            ),
+          ] else if (trip.mlLabels.isNotEmpty) ...[
             const SizedBox(height: 6),
             Text(
               'ML: ${trip.mlLabels}',

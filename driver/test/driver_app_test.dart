@@ -126,6 +126,34 @@ void main() {
       expect(mlOk.vehicleRecognized, isTrue);
       expect(mlOk.atDisposalLocation, isTrue);
       expect(mlOk.isFullyVerified, isTrue);
+
+      // Bike / motorcycle / car / random objects must be rejected by ML rules.
+      expect(
+        VehicleMlService.isSewageTruckLabels(['moped (68%)', 'motor scooter (21%)']),
+        isFalse,
+      );
+      expect(
+        VehicleMlService.isSewageTruckLabels(['mountain bike', 'bicycle', 'wheel']),
+        isFalse,
+      );
+      expect(
+        VehicleMlService.isSewageTruckLabels(['sports car', 'convertible']),
+        isFalse,
+      );
+      expect(
+        VehicleMlService.isSewageTruckLabels(['coffee mug', 'table']),
+        isFalse,
+      );
+
+      // Heavy truck / tanker classes must be accepted.
+      expect(
+        VehicleMlService.isSewageTruckLabels(['garbage truck (74%)', 'truck (18%)']),
+        isTrue,
+      );
+      expect(
+        VehicleMlService.isSewageTruckLabels(['trailer truck', 'tank']),
+        isTrue,
+      );
     });
 
     test('calculates distance, bearing, and geofence containment', () {
