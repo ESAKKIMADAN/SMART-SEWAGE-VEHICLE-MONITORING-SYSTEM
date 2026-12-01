@@ -1,0 +1,137 @@
+/// Operational statuses for sewage collection vehicles.
+enum VehicleStatus {
+  available('Available'),
+  assigned('Assigned'),
+  onTrip('On Trip'),
+  maintenance('Maintenance'),
+  inactive('Inactive');
+
+  const VehicleStatus(this.label);
+  final String label;
+
+  static VehicleStatus fromName(String? value) {
+    return VehicleStatus.values.firstWhere(
+      (e) => e.name == value,
+      orElse: () => VehicleStatus.available,
+    );
+  }
+}
+
+/// Vehicle entity assigned to the driver and scoped by [panchayatId].
+class VehicleModel {
+  const VehicleModel({
+    required this.id,
+    required this.panchayatId,
+    required this.registrationNumber,
+    required this.vehicleType,
+    required this.capacityLitres,
+    required this.ownerId,
+    required this.ownerName,
+    this.assignedDriverId,
+    this.assignedDriverName,
+    required this.insuranceExpiry,
+    required this.fitnessExpiry,
+    required this.status,
+    this.lastKnownLat,
+    this.lastKnownLng,
+    this.lastLocationUpdate,
+  });
+
+  final String id;
+  final String panchayatId;
+  final String registrationNumber;
+  final String vehicleType;
+  final int capacityLitres;
+  final String ownerId;
+  final String ownerName;
+  final String? assignedDriverId;
+  final String? assignedDriverName;
+  final DateTime insuranceExpiry;
+  final DateTime fitnessExpiry;
+  final VehicleStatus status;
+  final double? lastKnownLat;
+  final double? lastKnownLng;
+  final DateTime? lastLocationUpdate;
+
+  bool isInsuranceExpiringSoon(DateTime now) =>
+      insuranceExpiry.difference(now).inDays <= 30;
+
+  bool isFitnessExpiringSoon(DateTime now) =>
+      fitnessExpiry.difference(now).inDays <= 30;
+
+  VehicleModel copyWith({
+    String? id,
+    String? panchayatId,
+    String? registrationNumber,
+    String? vehicleType,
+    int? capacityLitres,
+    String? ownerId,
+    String? ownerName,
+    String? assignedDriverId,
+    String? assignedDriverName,
+    DateTime? insuranceExpiry,
+    DateTime? fitnessExpiry,
+    VehicleStatus? status,
+    double? lastKnownLat,
+    double? lastKnownLng,
+    DateTime? lastLocationUpdate,
+  }) {
+    return VehicleModel(
+      id: id ?? this.id,
+      panchayatId: panchayatId ?? this.panchayatId,
+      registrationNumber: registrationNumber ?? this.registrationNumber,
+      vehicleType: vehicleType ?? this.vehicleType,
+      capacityLitres: capacityLitres ?? this.capacityLitres,
+      ownerId: ownerId ?? this.ownerId,
+      ownerName: ownerName ?? this.ownerName,
+      assignedDriverId: assignedDriverId ?? this.assignedDriverId,
+      assignedDriverName: assignedDriverName ?? this.assignedDriverName,
+      insuranceExpiry: insuranceExpiry ?? this.insuranceExpiry,
+      fitnessExpiry: fitnessExpiry ?? this.fitnessExpiry,
+      status: status ?? this.status,
+      lastKnownLat: lastKnownLat ?? this.lastKnownLat,
+      lastKnownLng: lastKnownLng ?? this.lastKnownLng,
+      lastLocationUpdate: lastLocationUpdate ?? this.lastLocationUpdate,
+    );
+  }
+
+  factory VehicleModel.fromJson(Map<String, dynamic> json) {
+    return VehicleModel(
+      id: json['id'] as String,
+      panchayatId: json['panchayat_id'] as String,
+      registrationNumber: json['registration_number'] as String,
+      vehicleType: json['vehicle_type'] as String,
+      capacityLitres: (json['capacity_litres'] as num).toInt(),
+      ownerId: json['owner_id'] as String,
+      ownerName: json['owner_name'] as String,
+      assignedDriverId: json['assigned_driver_id'] as String?,
+      assignedDriverName: json['assigned_driver_name'] as String?,
+      insuranceExpiry: DateTime.parse(json['insurance_expiry'] as String),
+      fitnessExpiry: DateTime.parse(json['fitness_expiry'] as String),
+      status: VehicleStatus.fromName(json['status'] as String?),
+      lastKnownLat: (json['last_known_lat'] as num?)?.toDouble(),
+      lastKnownLng: (json['last_known_lng'] as num?)?.toDouble(),
+      lastLocationUpdate: json['last_location_update'] != null
+          ? DateTime.parse(json['last_location_update'] as String)
+          : null,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'panchayat_id': panchayatId,
+        'registration_number': registrationNumber,
+        'vehicle_type': vehicleType,
+        'capacity_litres': capacityLitres,
+        'owner_id': ownerId,
+        'owner_name': ownerName,
+        'assigned_driver_id': assignedDriverId,
+        'assigned_driver_name': assignedDriverName,
+        'insurance_expiry': insuranceExpiry.toIso8601String(),
+        'fitness_expiry': fitnessExpiry.toIso8601String(),
+        'status': status.name,
+        'last_known_lat': lastKnownLat,
+        'last_known_lng': lastKnownLng,
+        'last_location_update': lastLocationUpdate?.toIso8601String(),
+      };
+}

@@ -1,0 +1,752 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../core/config/backend_config.dart';
+import '../core/l10n/app_strings.dart';
+import '../core/utils/geo_utils.dart';
+import '../core/utils/trip_state_machine.dart';
+import '../models/alert_model.dart';
+import '../models/disposal_location_model.dart';
+import '../models/driver_model.dart';
+import '../models/gps_point_model.dart';
+import '../models/sync_queue_item.dart';
+import '../models/trip_model.dart';
+import '../models/vehicle_model.dart';
+import 'driver_backend_repository.dart';
+import 'gps_tracking_service.dart';
+import 'local_driver_repository.dart';
+import 'offline_sync_service.dart';
+import 'supabase_driver_repository.dart';
+
+/// Result of validating a GPS coordinate against an authorized disposal site.
+class GeofenceCheckResult {
+  const GeofenceCheckResult({
+    required this.location,
+    required this.distanceMeters,
+    required this.isInside,
+  });
+
+  final DisposalLocationModel location;
+  final double distanceMeters;
+  final bool isInside;
+}
+
+/// Central state & business logic coordinator for the Driver Android APK.
+class DriverStore extends ChangeNotifier {
+  DriverStore({
+    required SharedPreferences prefs,
+    required DriverBackendRepository repository,
+    OfflineSyncService? syncService,
+    GpsTrackingService? gpsService,
+    BackendConfig config = const BackendConfig(),
+  })  : _prefs = prefs,
+        _repository = repository,
+        _syncService = syncService ?? OfflineSyncService(prefs),
+        _gpsService = gpsService ?? GpsTrackingService(config: config),
+        _config = config,
+        _language = prefs.getString(_prefLanguage) == AppLanguage.tamil.name
+            ? AppLanguage.tamil
+            : AppLanguage.english;
+
+  static const String _prefSupabaseUrl = 'driver_supabase_url';
+  static const String _prefSupabaseAnonKey = 'driver_supabase_anon_key';
+  static const String _prefLanguage = 'driver_app_language';
+
+  final SharedPreferences _prefs;
+  DriverBackendRepository _repository;
+  final OfflineSyncService _syncService;
+  final GpsTrackingService _gpsService;
+  BackendConfig _config;
+  AppLanguage _language;
+
+  bool _isSignedIn = false;
+  bool _isBusy = false;
+  String? _errorMessage;
+  String? _statusMessage;
+
+  DriverModel? _driver;
+  VehicleModel? _vehicle;
+  List<TripModel> _trips = const [];
+  Map<String, DisposalLocationModel> _disposalLocations = const {};
+  List<AlertModel> _alerts = const [];
+  String? _selectedTripId;
+
+  bool _isTrackingLive = false;
+  bool _useSimulation = false;
+  GpsPointModel? _currentGps;
+  final List<GpsPointModel> _recentGpsTrail = [];
+  DateTime? _lastBackendGpsSyncAt;
+  bool _stoppageWarningActive = false;
+
+  // Getters
+  AppLanguage get language => _language;
+  AppStrings get strings => AppStrings(_language);
+  BackendConfig get config => _config;
+  DriverBackendRepository get repository => _repository;
+  bool get isSignedIn => _isSignedIn;
+  bool get isBusy => _isBusy;
+  String? get errorMessage => _errorMessage;
+  String? get statusMessage => _statusMessage;
+  DriverModel? get driver => _driver;
+  VehicleModel? get vehicle => _vehicle;
+  List<TripModel> get trips => _trips;
+  Map<String, DisposalLocationModel> get disposalLocations => _disposalLocations;
+  List<AlertModel> get alerts => _alerts;
+  int get pendingSyncCount => _syncService.pendingCount;
+  bool get isTrackingLive => _isTrackingLive;
+  bool get useSimulation => _useSimulation;
+  GpsPointModel? get currentGps => _currentGps;
+  List<GpsPointModel> get recentGpsTrail => List.unmodifiable(_recentGpsTrail);
+  bool get stoppageWarningActive => _stoppageWarningActive;
+
+  int get stoppedSeconds => _gpsService.currentStoppedSeconds(DateTime.now());
+
+  TripModel? get activeTrip {
+    if (_trips.isEmpty) return null;
+    if (_selectedTripId != null) {
+      for (final t in _trips) {
+        if (t.id == _selectedTripId) return t;
+      }
+    }
+    for (final t in _trips) {
+      if (t.status.isOngoing) return t;
+    }
+    return _trips.first;
+  }
+
+  DisposalLocationModel? get activeDisposalLocation {
+    final trip = activeTrip;
+    if (trip == null) return null;
+    return _disposalLocations[trip.disposalLocationId];
+  }
+
+  /// Distance & geofence status against the active trip's disposal location.
+  GeofenceCheckResult? get activeDisposalGeofence {
+    final gps = _currentGps;
+    final disposal = activeDisposalLocation;
+    if (gps == null || disposal == null) return null;
+    final dist = GeoUtils.distanceMeters(
+      latitudeA: gps.latitude,
+      longitudeA: gps.longitude,
+      latitudeB: disposal.latitude,
+      longitudeB: disposal.longitude,
+    );
+    return GeofenceCheckResult(
+      location: disposal,
+      distanceMeters: dist,
+      isInside: dist <= disposal.geofenceRadiusMeters,
+    );
+  }
+
+  /// Distance in meters from current GPS to the active trip's collection point.
+  double? get distanceToCollectionMeters {
+    final gps = _currentGps;
+    final trip = activeTrip;
+    if (gps == null ||
+        trip == null ||
+        trip.collectionLat == null ||
+        trip.collectionLng == null) {
+      return null;
+    }
+    return GeoUtils.distanceMeters(
+      latitudeA: gps.latitude,
+      longitudeA: gps.longitude,
+      latitudeB: trip.collectionLat!,
+      longitudeB: trip.collectionLng!,
+    );
+  }
+
+  void clearMessages() {
+    _errorMessage = null;
+    _statusMessage = null;
+    notifyListeners();
+  }
+
+  Future<void> setLanguage(AppLanguage language) async {
+    if (_language == language) return;
+    _language = language;
+    await _prefs.setString(_prefLanguage, language.name);
+    notifyListeners();
+  }
+
+  Future<void> toggleLanguage() async {
+    await setLanguage(
+      _language == AppLanguage.english
+          ? AppLanguage.tamil
+          : AppLanguage.english,
+    );
+  }
+
+  void selectTrip(String tripId) {
+    _selectedTripId = tripId;
+    notifyListeners();
+  }
+
+  /// Loads saved Supabase configuration from SharedPreferences if present.
+  static BackendConfig loadSavedBackendConfig(SharedPreferences prefs) {
+    final url = prefs.getString(_prefSupabaseUrl);
+    final anonKey = prefs.getString(_prefSupabaseAnonKey);
+    return BackendConfig(
+      supabaseUrl: (url != null && url.isNotEmpty)
+          ? url
+          : BackendConfig.defaultSupabaseUrl,
+      supabaseAnonKey: (anonKey != null && anonKey.isNotEmpty)
+          ? anonKey
+          : BackendConfig.defaultSupabaseAnonKey,
+    );
+  }
+
+  /// Updates Supabase credentials at runtime and switches backend mode.
+  Future<void> configureBackend({
+    required String supabaseUrl,
+    required String supabaseAnonKey,
+    required bool useSupabase,
+  }) async {
+    _setBusy(true);
+    try {
+      await _prefs.setString(_prefSupabaseUrl, supabaseUrl.trim());
+      await _prefs.setString(_prefSupabaseAnonKey, supabaseAnonKey.trim());
+      _config = _config.copyWith(
+        supabaseUrl: supabaseUrl.trim(),
+        supabaseAnonKey: supabaseAnonKey.trim(),
+      );
+
+      if (useSupabase && _config.hasSupabaseCredentials) {
+        try {
+          await Supabase.initialize(
+            url: _config.supabaseUrl,
+            anonKey: _config.supabaseAnonKey,
+          );
+        } catch (_) {
+          // Supabase throws if already initialized; reuse active instance.
+        }
+        _repository = SupabaseDriverRepository(Supabase.instance.client);
+        _statusMessage = 'Switched to Supabase Live Backend.';
+      } else {
+        _repository = LocalDriverRepository(_prefs);
+        _statusMessage = 'Switched to Local Persistent Backend.';
+      }
+      _errorMessage = null;
+    } catch (e) {
+      _errorMessage = 'Failed to configure backend: $e';
+    } finally {
+      _setBusy(false);
+    }
+  }
+
+  /// Signs in to the configured backend and fetches driver, vehicle, and trips.
+  Future<bool> signIn({
+    required String email,
+    required String password,
+  }) async {
+    _setBusy(true);
+    try {
+      final driverId = await _repository.signIn(
+        email: email,
+        password: password,
+      );
+      await _loadBundle(driverId: driverId);
+      _isSignedIn = true;
+      _statusMessage = 'Signed in via ${_repository.backendLabel}.';
+      _errorMessage = null;
+      return true;
+    } catch (e) {
+      _errorMessage = e.toString().replaceFirst('Bad state: ', '');
+      return false;
+    } finally {
+      _setBusy(false);
+    }
+  }
+
+  Future<void> signOut() async {
+    await stopLiveTracking();
+    await _repository.signOut();
+    _isSignedIn = false;
+    _driver = null;
+    _vehicle = null;
+    _trips = const [];
+    _disposalLocations = const {};
+    _alerts = const [];
+    _currentGps = null;
+    _recentGpsTrail.clear();
+    _selectedTripId = null;
+    _statusMessage = 'Signed out.';
+    notifyListeners();
+  }
+
+  Future<void> refreshData() async {
+    if (!_isSignedIn) return;
+    _setBusy(true);
+    try {
+      await syncPendingQueue(silent: true);
+      await _loadBundle(driverId: _driver?.id);
+      _errorMessage = null;
+      _statusMessage = 'Synced latest data from ${_repository.backendLabel}.';
+    } catch (e) {
+      _errorMessage = 'Could not refresh from backend: $e';
+    } finally {
+      _setBusy(false);
+    }
+  }
+
+  Future<void> _loadBundle({String? driverId}) async {
+    final bundle = await _repository.fetchDriverBundle(driverId: driverId);
+    _driver = bundle.driver;
+    _vehicle = bundle.vehicle;
+    _trips = bundle.trips;
+    _disposalLocations = bundle.disposalLocationsById;
+    _alerts = bundle.alerts;
+
+    if (_currentGps == null &&
+        bundle.vehicle?.lastKnownLat != null &&
+        bundle.vehicle?.lastKnownLng != null) {
+      _currentGps = GpsPointModel(
+        panchayatId: bundle.driver.panchayatId,
+        tripId: activeTrip?.id,
+        vehicleId: bundle.vehicle!.id,
+        driverId: bundle.driver.id,
+        latitude: bundle.vehicle!.lastKnownLat!,
+        longitude: bundle.vehicle!.lastKnownLng!,
+        speedMps: 0,
+        accuracyMeters: 15,
+        heading: 0,
+        recordedAt: bundle.vehicle!.lastLocationUpdate ?? DateTime.now(),
+        isSimulated: true,
+      );
+    }
+  }
+
+  /// Advances a trip along the 7-stage lifecycle and syncs vehicle status.
+  Future<bool> transitionTrip(
+    TripModel trip,
+    TripStatus targetStatus, {
+    bool allowCompletionWithoutPhotoOverride = false,
+    String overrideReason = '',
+  }) async {
+    final validationError = TripStateMachine.validateTransition(
+      trip,
+      targetStatus,
+      allowCompletionWithoutPhotoOverride: allowCompletionWithoutPhotoOverride,
+      overrideReason: overrideReason,
+    );
+    if (validationError != null) {
+      _errorMessage = validationError;
+      notifyListeners();
+      return false;
+    }
+
+    final updated = TripStateMachine.applyTransition(
+      trip,
+      targetStatus,
+      allowCompletionWithoutPhotoOverride: allowCompletionWithoutPhotoOverride,
+      overrideReason: overrideReason,
+    );
+
+    _trips = _trips.map((t) => t.id == updated.id ? updated : t).toList();
+    _selectedTripId = updated.id;
+
+    // Keep vehicle status synchronized with trip stage.
+    VehicleStatus? nextVehicleStatus;
+    if (targetStatus == TripStatus.started) {
+      nextVehicleStatus = VehicleStatus.onTrip;
+    } else if (targetStatus == TripStatus.completed ||
+        targetStatus == TripStatus.cancelled) {
+      nextVehicleStatus = VehicleStatus.assigned;
+    }
+    if (_vehicle != null && nextVehicleStatus != null) {
+      _vehicle = _vehicle!.copyWith(status: nextVehicleStatus);
+    }
+
+    await _persistTripAndVehicle(updated, nextVehicleStatus);
+
+    if (targetStatus == TripStatus.completed ||
+        targetStatus == TripStatus.cancelled) {
+      await stopLiveTracking();
+    }
+
+    _errorMessage = null;
+    _statusMessage = 'Trip ${updated.tripCode} moved to ${updated.status.label}.';
+    notifyListeners();
+    return true;
+  }
+
+  /// Captures a single real GPS fix (or emits a simulated point if enabled).
+  Future<GpsPointModel?> captureSingleGpsFix() async {
+    final drv = _driver;
+    final veh = _vehicle;
+    if (drv == null || veh == null) {
+      _errorMessage = 'Driver or assigned vehicle is missing.';
+      notifyListeners();
+      return null;
+    }
+
+    try {
+      final point = await _gpsService.captureCurrentPoint(
+        panchayatId: drv.panchayatId,
+        tripId: activeTrip?.id,
+        vehicleId: veh.id,
+        driverId: drv.id,
+      );
+      await _recordGpsPoint(point, forceSync: true);
+      _errorMessage = null;
+      _statusMessage = 'GPS fix captured (${point.latitude.toStringAsFixed(5)}, ${point.longitude.toStringAsFixed(5)}).';
+      notifyListeners();
+      return point;
+    } catch (e) {
+      _errorMessage = e.toString().replaceFirst('Bad state: ', '');
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<void> startLiveTracking({bool simulated = false}) async {
+    final drv = _driver;
+    final veh = _vehicle;
+    if (drv == null || veh == null) {
+      _errorMessage = 'Cannot start tracking without an assigned vehicle.';
+      notifyListeners();
+      return;
+    }
+
+    _useSimulation = simulated;
+    _stoppageWarningActive = false;
+
+    if (simulated) {
+      _isTrackingLive = true;
+      _statusMessage = 'Simulated GPS tracking active.';
+      _errorMessage = null;
+      notifyListeners();
+      return;
+    }
+
+    try {
+      await _gpsService.startTracking(
+        panchayatId: drv.panchayatId,
+        tripId: activeTrip?.id,
+        vehicleId: veh.id,
+        driverId: drv.id,
+        onPoint: (point) => _recordGpsPoint(point),
+        onError: (err) {
+          _errorMessage = 'GPS stream error: $err';
+          notifyListeners();
+        },
+      );
+      _isTrackingLive = true;
+      _errorMessage = null;
+      _statusMessage = 'Live device GPS tracking started.';
+      notifyListeners();
+    } catch (e) {
+      _isTrackingLive = false;
+      _errorMessage = e.toString().replaceFirst('Bad state: ', '');
+      notifyListeners();
+    }
+  }
+
+  Future<void> stopLiveTracking() async {
+    await _gpsService.stopTracking();
+    _isTrackingLive = false;
+    _stoppageWarningActive = false;
+    notifyListeners();
+  }
+
+  /// Injects a simulated GPS update (used for testing geofence & stoppage logic).
+  Future<void> emitSimulatedPoint({
+    required double latitude,
+    required double longitude,
+    required double speedMps,
+    DateTime? timestamp,
+  }) async {
+    final drv = _driver;
+    final veh = _vehicle;
+    if (drv == null || veh == null) return;
+
+    final point = GpsPointModel(
+      panchayatId: drv.panchayatId,
+      tripId: activeTrip?.id,
+      vehicleId: veh.id,
+      driverId: drv.id,
+      latitude: latitude,
+      longitude: longitude,
+      speedMps: speedMps,
+      accuracyMeters: 6.0,
+      heading: 45.0,
+      recordedAt: timestamp ?? DateTime.now(),
+      isSimulated: true,
+    );
+    await _recordGpsPoint(point, forceSync: true);
+    notifyListeners();
+  }
+
+  Future<void> _recordGpsPoint(
+    GpsPointModel point, {
+    bool forceSync = false,
+  }) async {
+    _currentGps = point;
+    _recentGpsTrail.insert(0, point);
+    if (_recentGpsTrail.length > 50) {
+      _recentGpsTrail.removeLast();
+    }
+
+    if (_vehicle != null) {
+      _vehicle = _vehicle!.copyWith(
+        lastKnownLat: point.latitude,
+        lastKnownLng: point.longitude,
+        lastLocationUpdate: point.recordedAt,
+      );
+    }
+
+    // Evaluate automatic stoppage detection during an active trip.
+    final trip = activeTrip;
+    final isTripActive = trip != null && trip.status.isTrackingRequired;
+    final triggeredStoppage = _gpsService.checkUnexpectedStoppage(
+      speedMps: point.speedMps,
+      timestamp: point.recordedAt,
+      isTripActive: isTripActive,
+    );
+    if (triggeredStoppage && trip != null) {
+      _stoppageWarningActive = true;
+      await reportStoppageOrProblem(
+        type: AlertType.unexpectedStoppage,
+        severity: AlertSeverity.warning,
+        message:
+            'Automatic stoppage detected: vehicle stationary for ${_config.stoppageThresholdSeconds}s during trip ${trip.tripCode}.',
+      );
+    } else if (point.speedMps >= _config.stoppageSpeedThresholdMps) {
+      _stoppageWarningActive = false;
+    }
+
+    final shouldSync = forceSync ||
+        _lastBackendGpsSyncAt == null ||
+        point.recordedAt.difference(_lastBackendGpsSyncAt!).inSeconds >=
+            _config.gpsIntervalSeconds;
+
+    if (!shouldSync) {
+      notifyListeners();
+      return;
+    }
+
+    _lastBackendGpsSyncAt = point.recordedAt;
+    try {
+      await _repository.insertGpsLog(point);
+      await _repository.updateVehicleLocation(
+        vehicleId: point.vehicleId,
+        latitude: point.latitude,
+        longitude: point.longitude,
+        updatedAt: point.recordedAt,
+      );
+    } catch (_) {
+      await _syncService.enqueue(SyncOperationType.gpsLog, point.toJson());
+      await _syncService.enqueue(SyncOperationType.vehicleLocation, {
+        'vehicle_id': point.vehicleId,
+        'latitude': point.latitude,
+        'longitude': point.longitude,
+        'updated_at': point.recordedAt.toIso8601String(),
+      });
+    }
+    notifyListeners();
+  }
+
+  /// Uploads a disposal verification photo with GPS coordinates & timestamp.
+  /// Checks geofence compliance and flags unauthorized disposal if outside radius.
+  Future<bool> uploadDisposalPhoto({
+    required TripModel trip,
+    required Uint8List imageBytes,
+    required String fileName,
+    bool allowOutsideGeofence = false,
+  }) async {
+    final gps = _currentGps;
+    if (gps == null) {
+      _errorMessage =
+          'No GPS fix available. Capture GPS location before uploading disposal photo.';
+      notifyListeners();
+      return false;
+    }
+
+    final disposal = _disposalLocations[trip.disposalLocationId];
+    bool outsideGeofence = false;
+    double? distanceMeters;
+    if (disposal != null) {
+      distanceMeters = GeoUtils.distanceMeters(
+        latitudeA: gps.latitude,
+        longitudeA: gps.longitude,
+        latitudeB: disposal.latitude,
+        longitudeB: disposal.longitude,
+      );
+      outsideGeofence = distanceMeters > disposal.geofenceRadiusMeters;
+      if (outsideGeofence && !allowOutsideGeofence) {
+        _errorMessage =
+            'Outside ${disposal.name} geofence (${GeoUtils.formatDistance(distanceMeters)} away, limit ${disposal.geofenceRadiusMeters.round()} m). Move inside authorized site or confirm override.';
+        notifyListeners();
+        return false;
+      }
+    }
+
+    _setBusy(true);
+    try {
+      final now = DateTime.now();
+      String photoUrl;
+      try {
+        photoUrl = await _repository.uploadDisposalPhoto(
+          tripId: trip.id,
+          panchayatId: trip.panchayatId,
+          bytes: imageBytes,
+          fileName: fileName,
+        );
+      } catch (_) {
+        photoUrl = 'offline-pending://$fileName';
+      }
+
+      final remarks = outsideGeofence && distanceMeters != null
+          ? 'Uploaded ${GeoUtils.formatDistance(distanceMeters)} outside geofence (flagged for admin review).'
+          : 'Uploaded inside authorized geofence.';
+
+      var updated = trip.copyWith(
+        samplePhotoTitle: fileName,
+        disposalPhotoUrl: photoUrl,
+        photoTimestamp: now,
+        photoLat: gps.latitude,
+        photoLng: gps.longitude,
+        verificationStatus: DisposalVerificationStatus.pending,
+        verificationRemarks: remarks,
+      );
+
+      // Advance trip to disposalPending if still in transit / collectionCompleted.
+      if (updated.status == TripStatus.inTransit) {
+        updated = TripStateMachine.applyTransition(
+          updated,
+          TripStatus.disposalPending,
+          now: now,
+        );
+      }
+
+      _trips = _trips.map((t) => t.id == updated.id ? updated : t).toList();
+      await _persistTripAndVehicle(updated, null);
+
+      if (outsideGeofence && distanceMeters != null) {
+        await reportStoppageOrProblem(
+          type: AlertType.unauthorisedDisposal,
+          severity: AlertSeverity.critical,
+          message:
+              'Disposal photo for ${trip.tripCode} uploaded ${GeoUtils.formatDistance(distanceMeters)} outside authorized site ${disposal?.name ?? trip.disposalLocationName}.',
+        );
+      }
+
+      _errorMessage = null;
+      _statusMessage = 'Disposal photo uploaded with GPS & timestamp.';
+      return true;
+    } finally {
+      _setBusy(false);
+    }
+  }
+
+  /// Creates a stoppage or operational problem report linked to current trip & GPS.
+  Future<bool> reportStoppageOrProblem({
+    required AlertType type,
+    required AlertSeverity severity,
+    required String message,
+  }) async {
+    final trimmed = message.trim();
+    if (trimmed.isEmpty) {
+      _errorMessage = 'Enter a description of the stoppage or problem.';
+      notifyListeners();
+      return false;
+    }
+
+    final drv = _driver;
+    if (drv == null) return false;
+
+    final alert = AlertModel(
+      id: 'alt-${DateTime.now().millisecondsSinceEpoch}',
+      panchayatId: drv.panchayatId,
+      type: type,
+      severity: severity,
+      vehicleNumber: _vehicle?.registrationNumber ??
+          drv.assignedVehicleNumber ??
+          'UNKNOWN',
+      tripCode: activeTrip?.tripCode,
+      driverName: drv.name,
+      message: trimmed,
+      latitude: _currentGps?.latitude ?? _vehicle?.lastKnownLat,
+      longitude: _currentGps?.longitude ?? _vehicle?.lastKnownLng,
+      createdAt: DateTime.now(),
+    );
+
+    _alerts = [alert, ..._alerts];
+    try {
+      await _repository.createAlert(alert);
+      _statusMessage = '${type.label} reported to Panchayat Admin.';
+    } catch (_) {
+      await _syncService.enqueue(SyncOperationType.alertCreate, alert.toJson());
+      _statusMessage = 'Offline: ${type.label} queued for sync.';
+    }
+
+    _errorMessage = null;
+    notifyListeners();
+    return true;
+  }
+
+  /// Flushes any locally queued offline updates to the active backend.
+  Future<void> syncPendingQueue({bool silent = false}) async {
+    final result = await _syncService.flush(_repository);
+    if (!silent) {
+      _statusMessage = result.remaining == 0
+          ? 'Synced ${result.flushed} queued item(s).'
+          : 'Synced ${result.flushed} item(s); ${result.remaining} still pending.';
+      notifyListeners();
+    }
+  }
+
+  Future<void> resetLocalDemoData() async {
+    if (_repository is LocalDriverRepository) {
+      await (_repository as LocalDriverRepository).resetSeedData();
+      await _syncService.clearQueue();
+      await _loadBundle(driverId: _driver?.id);
+      _statusMessage = 'Local demo data reset.';
+      _errorMessage = null;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _persistTripAndVehicle(
+    TripModel trip,
+    VehicleStatus? vehicleStatus,
+  ) async {
+    try {
+      await _repository.updateTrip(trip);
+      if (vehicleStatus != null && _vehicle != null) {
+        await _repository.updateVehicleLocation(
+          vehicleId: _vehicle!.id,
+          latitude: _currentGps?.latitude ?? _vehicle!.lastKnownLat ?? 0,
+          longitude: _currentGps?.longitude ?? _vehicle!.lastKnownLng ?? 0,
+          updatedAt: DateTime.now(),
+          status: vehicleStatus,
+        );
+      }
+    } catch (_) {
+      await _syncService.enqueue(SyncOperationType.tripUpdate, trip.toJson());
+      if (vehicleStatus != null && _vehicle != null) {
+        await _syncService.enqueue(SyncOperationType.vehicleLocation, {
+          'vehicle_id': _vehicle!.id,
+          'latitude': _currentGps?.latitude ?? _vehicle!.lastKnownLat ?? 0,
+          'longitude': _currentGps?.longitude ?? _vehicle!.lastKnownLng ?? 0,
+          'updated_at': DateTime.now().toIso8601String(),
+          'status': vehicleStatus.name,
+        });
+      }
+    }
+  }
+
+  void _setBusy(bool value) {
+    _isBusy = value;
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _gpsService.stopTracking();
+    super.dispose();
+  }
+}
