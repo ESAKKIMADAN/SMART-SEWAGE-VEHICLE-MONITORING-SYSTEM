@@ -32,83 +32,118 @@ class AppStrings {
         'செங்கல்பட்டு மாவட்டம் • கழிவுநீர் வாகன கண்காணிப்பு',
       );
   String get appShortTitle => t(
-        'Chengalpattu Driver Portal',
+        'Chengalpattu Driver App',
         'செங்கல்பட்டு ஓட்டுநர் செயலி',
       );
 
-  // Language toggle
-  String get switchLanguageTooltip => t(
-        'Switch to Tamil',
-        'ஆங்கிலத்திற்கு மாற்று',
-      );
-
-  // Login screen
-  String get driverSignIn => t('Driver Sign In', 'ஓட்டுநர் உள்நுழைவு');
-  String get emailLabel => t('Driver ID / Email', 'ஓட்டுநர் மின்னஞ்சல்');
-  String get passwordLabel => t('Password', 'கடவுச்சொல்');
-  String get signInButton => t('Sign In', 'உள்நுழைக');
+  // Login with Number Plate Scan + PIN
+  String get driverSignIn => t('Driver Login', 'ஓட்டுநர் உள்நுழைவு');
+  String get scanNumberPlate =>
+      t('Scan Number Plate', 'நம்பர் பிளேட் ஸ்கேன்');
+  String get plateNumberLabel =>
+      t('Vehicle Number (Username)', 'வாகன எண் (பயனர் பெயர்)');
+  String get pinLabel => t('Login PIN (Password)', 'உள்நுழைவு பின் (PIN)');
+  String get signInButton => t('Login', 'உள்நுழைக');
+  String get plateScanned =>
+      t('Number plate detected', 'நம்பர் பிளேட் கண்டறியப்பட்டது');
   String get serverSettings => t('Server Settings', 'சர்வர் அமைப்பு');
-  String get useLiveServer => t('Use Live Government Server', 'நேரடி அரசு சர்வர் பயன்படுத்து');
+  String get useLiveServer =>
+      t('Use Live Government Server', 'நேரடி அரசு சர்வர் பயன்படுத்து');
   String get applySettings => t('Save Settings', 'அமைப்பை சேமி');
 
   // Sync banner
-  String get onlineStatus => t('Connected', 'இணைப்பில் உள்ளது');
-  String get offlineModeStatus => t('Offline Mode', 'ஆஃப்லைன் நிலை');
   String pendingSync(int count) => isTamil
       ? 'அனுப்ப காத்திருக்கும் தரவு: $count'
       : 'Waiting to send: $count';
   String get sendNow => t('Send Now', 'இப்போது அனுப்பு');
   String get dismiss => t('Close', 'மூடு');
 
-  // Bottom navigation tabs (5 simple labels)
-  String get tabTrip => t('My Trip', 'என் பயணம்');
-  String get tabMap => t('Route', 'வழி');
-  String get tabGps => t('GPS', 'ஜி.பி.எஸ்');
-  String get tabPhoto => t('Photo', 'புகைப்படம்');
-  String get tabReport => t('Finish/Help', 'முடிவு/புகார்');
+  // 4 Simple Bottom Tabs
+  String get tabWorks => t('Works', 'பணிகள்');
+  String get tabMap => t('Map', 'வரைபடம்');
+  String get tabLogs => t('Old Logs', 'பழைய பதிவுகள்');
+  String get tabAccount => t('Account', 'கணக்கு');
 
-  // Vehicle & Trip page
-  String get myVehicle => t('My Vehicle', 'என் வாகனம்');
+  // Page 1: Scheduled Works
+  String get scheduledWorks => t('Scheduled Works', 'திட்டமிட்ட பணிகள்');
+  String get startButton => t('Start', 'தொடங்கு');
+  String get continueButton => t('Open Map', 'வரைபடம் திற');
+  String get customerPlace => t('Customer Place', 'வாடிக்கையாளர் இடம்');
+  String get releasePlace => t('Release Place', 'கழிவு இறக்கும் இடம்');
+  String get scheduledTime => t('Time', 'நேரம்');
+  String get noWorks => t('No scheduled works.', 'பணிகள் எதுவும் இல்லை.');
+
+  // Page 2: Map & Guided Workflow
+  String get routeMap => t('Route Map', 'வழி வரைபடம்');
+  String get openGoogleMaps => t('Google Maps', 'கூகுள் மேப்');
+  String get workDoneButton => t('Work Done', 'வேலை முடிந்தது');
+  String get reachedPlaceButton =>
+      t('Reached Release Place', 'இறக்கும் இடம் வந்தது');
+  String get takePictureButton =>
+      t('Take Live Picture', 'நேரடி புகைப்படம் எடு');
+  String get verifyAndUpload =>
+      t('Verify Vehicle & Photo', 'வாகனம் & புகைப்படம் சரிபார்');
+  String get finishButton => t('Finish', 'முடி');
+  String get distance => t('Distance', 'தூரம்');
+  String get insidePlace =>
+      t('Inside Assigned Place', 'அனுமதி இடத்திற்குள் உள்ளது');
+  String get outsidePlace =>
+      t('Outside Assigned Place', 'அனுமதி இடத்திற்கு வெளியே');
+  String get mlCheckTitle => t('ML Verification', 'ML சரிபார்ப்பு');
+  String get mlVehicleOk =>
+      t('Sewage vehicle recognized', 'கழிவுநீர் வாகனம் உறுதி செய்யப்பட்டது');
+  String get mlVehicleFail =>
+      t('Sewage vehicle not recognized', 'கழிவுநீர் வாகனம் தெரியவில்லை');
+  String get mlLocationOk =>
+      t('Vehicle is at assigned place', 'வாகனம் சரியான இடத்தில் உள்ளது');
+  String get mlLocationFail =>
+      t('Move vehicle inside assigned release place',
+          'வாகனத்தை அனுமதி இடத்திற்குள் கொண்டு செல்லவும்');
+  String get reportProblemButton => t('Report Problem', 'பிரச்சனை புகார்');
+  String get noActiveTripOnMap => t(
+        'Go to Works tab and press Start on a trip.',
+        'பணிகள் பக்கத்தில் சென்று தொடங்கவும்.',
+      );
+
+  // Page 3: Old Logs
+  String get oldLogsTitle => t('Old Trip Logs', 'பழைய பயண பதிவுகள்');
+  String get noOldLogs =>
+      t('No completed trips yet.', 'முடிந்த பயணங்கள் இல்லை.');
+  String get verifiedBadge => t('ML Verified', 'ML உறுதி');
+  String get completedAt => t('Finished', 'முடிந்த நேரம்');
+
+  // Page 4: Account Details
+  String get vehicleDetails => t('Vehicle Details', 'வாகன விவரம்');
+  String get ownerDetails => t('Owner Details', 'உரிமையாளர் விவரம்');
+  String get driverDetails => t('Current Driver', 'தற்போதைய ஓட்டுநர்');
   String get vehicleNumber => t('Vehicle No.', 'வாகன எண்');
-  String get vehicleType => t('Vehicle Type', 'வாகன வகை');
-  String get capacity => t('Tank Size', 'தொட்டி அளவு');
-  String get driverName => t('Driver', 'ஓட்டுநர்');
-  String get mobile => t('Mobile', 'அலைபேசி');
-  String get currentTrip => t('Current Trip', 'தற்போதைய பயணம்');
-  String get tripNumber => t('Trip No.', 'பயண எண்');
-  String get pickupPlace => t('Pickup Place', 'சேகரிப்பு இடம்');
-  String get dumpPlace => t('Dump Place', 'கழிவு மையம்');
-  String get timeLabel => t('Time', 'நேரம்');
-  String get notesLabel => t('Note', 'குறிப்பு');
-  String get allTrips => t('Today\'s Trips', 'இன்றைய பயணங்கள்');
-  String get selectTrip => t('Open', 'திற');
-  String get noTrips => t('No trips assigned today.', 'இன்று பயணங்கள் இல்லை.');
+  String get vehicleType => t('Type', 'வகை');
+  String get capacity => t('Capacity', 'கொள்ளளவு');
+  String get ownerName => t('Owner Name', 'உரிமையாளர் பெயர்');
+  String get ownerPhone => t('Owner Phone', 'உரிமையாளர் எண்');
+  String get ownerGmail => t('Owner Gmail', 'உரிமையாளர் ஜிமெயில்');
+  String get driverName => t('Driver Name', 'ஓட்டுநர் பெயர்');
+  String get driverPhone => t('Driver No.', 'ஓட்டுநர் எண்');
+  String get driverGmail => t('Driver Email', 'ஓட்டுநர் மின்னஞ்சல்');
+  String get licenceNo => t('Licence No.', 'உரிமம் எண்');
+  String get logout => t('Logout', 'வெளியேறு');
 
-  // Simple stage action buttons
-  String actionLabelForNextStage(TripStatus next) {
-    return switch (next) {
-      TripStatus.started => t('Start Trip', 'பயணத்தைத் தொடங்கு'),
-      TripStatus.collectionCompleted =>
-        t('Pickup Completed', 'சேகரிப்பு முடிந்தது'),
-      TripStatus.inTransit =>
-        t('Going to Dump Site', 'கழிவு மையத்திற்கு செல்கிறேன்'),
-      TripStatus.disposalPending =>
-        t('Reached Dump Site', 'கழிவு மையம் வந்துவிட்டேன்'),
-      TripStatus.completed => t('Finish Trip', 'பயணத்தை முடி'),
-      _ => next.label,
-    };
-  }
+  // Problem / Stoppage reporting
+  String get reportProblemTitle => t('Report Problem', 'பிரச்சனை புகார் செய்');
+  String get problemType => t('Problem Type', 'பிரச்சனை வகை');
+  String get urgency => t('Urgency', 'அவசர நிலை');
+  String get writeDetails => t('Details', 'விவரம்');
+  String get sendReport => t('Send Report', 'புகார் அனுப்பு');
 
   String tripStatusLabel(TripStatus status) {
     return switch (status) {
-      TripStatus.assigned => t('Assigned', 'ஒதுக்கப்பட்டது'),
-      TripStatus.started => t('Started', 'தொடங்கியது'),
-      TripStatus.collectionCompleted => t('Picked Up', 'சேகரிப்பு முடிந்தது'),
-      TripStatus.inTransit => t('On the Way', 'வழியில் உள்ளது'),
-      TripStatus.disposalPending =>
-        t('Waiting for Photo / Dump', 'கழிவு மையத்தில் உள்ளது'),
-      TripStatus.completed => t('Completed', 'முடிந்தது'),
-      TripStatus.cancelled => t('Cancelled', 'ரத்து செய்யப்பட்டது'),
+      TripStatus.assigned => t('Scheduled', 'திட்டமிட்டது'),
+      TripStatus.started => t('Going to Customer', 'வாடிக்கையாளர் இடத்திற்கு'),
+      TripStatus.collectionCompleted => t('Work Done', 'வேலை முடிந்தது'),
+      TripStatus.inTransit => t('Going to Release Place', 'இறக்கும் இடத்திற்கு'),
+      TripStatus.disposalPending => t('Take Photo & Finish', 'புகைப்படம் எடு'),
+      TripStatus.completed => t('Finished', 'முடிந்தது'),
+      TripStatus.cancelled => t('Cancelled', 'ரத்து'),
     };
   }
 
@@ -117,63 +152,10 @@ class AppStrings {
       VehicleStatus.available => t('Ready', 'தயார்'),
       VehicleStatus.assigned => t('Assigned', 'ஒதுக்கப்பட்டது'),
       VehicleStatus.onTrip => t('On Trip', 'பயணத்தில்'),
-      VehicleStatus.maintenance => t('Repair', 'பழுதுபார்ப்பு'),
+      VehicleStatus.maintenance => t('Repair', 'பழுது'),
       VehicleStatus.inactive => t('Inactive', 'செயலில் இல்லை'),
     };
   }
-
-  // Navigation page
-  String get myLocation => t('My Location', 'என் இருப்பிடம்');
-  String get updateGps => t('Update GPS', 'இருப்பிடம் புதுப்பி');
-  String get openGoogleMaps => t('Open Google Maps', 'கூகுள் மேப் திற');
-  String get distance => t('Distance', 'தூரம்');
-  String get insideDumpArea =>
-      t('Inside Dump Area', 'கழிவு மையத்திற்குள் உள்ளது');
-  String get outsideDumpArea =>
-      t('Outside Dump Area', 'கழிவு மையத்திற்கு வெளியே');
-  String get siteContact => t('Plant Contact', 'மையத் தொடர்பு');
-
-  // GPS page
-  String get gpsTracking => t('Live GPS Tracking', 'நேரடி ஜி.பி.எஸ்');
-  String get startGps => t('Turn On GPS', 'ஜி.பி.எஸ் இயக்கு');
-  String get stopGps => t('Turn Off GPS', 'ஜி.பி.எஸ் நிறுத்து');
-  String get gpsOn => t('GPS On', 'இயக்கத்தில்');
-  String get gpsOff => t('GPS Off', 'நிறுத்தப்பட்டது');
-  String get speed => t('Speed', 'வேகம்');
-  String get stoppedTime => t('Stopped Time', 'நின்ற நேரம்');
-  String get stoppageAlertBox => t(
-        'Vehicle stopped for too long. Report sent to office.',
-        'வாகனம் நீண்ட நேரம் நின்றுள்ளது. அலுவலகத்திற்கு தகவல் அனுப்பப்பட்டது.',
-      );
-  String get demoGpsTools => t(
-        'Testing Options (Demo Only)',
-        'சோதனை விருப்பங்கள் (டெமோ மட்டும்)',
-      );
-
-  // Photo page
-  String get disposalPhotoTitle =>
-      t('Disposal Proof Photo', 'கழிவு இறக்கிய புகைப்படம்');
-  String get takePhoto => t('Take Photo', 'கேமராவில் எடு');
-  String get pickFromPhone => t('From Phone', 'போனிலிருந்து எடு');
-  String get uploadPhoto => t('Send Photo', 'புகைப்படம் அனுப்பு');
-  String get photoUploaded => t('Photo Saved', 'புகைப்படம் சேமிக்கப்பட்டது');
-  String get noPhotoYet =>
-      t('No photo sent yet.', 'இன்னும் புகைப்படம் அனுப்பவில்லை.');
-  String get allowOutsideCheckbox => t(
-        'Send even if outside dump area (Office will be notified)',
-        'மையத்திற்கு வெளியே இருந்தாலும் அனுப்பு (அலுவலகத்திற்கு தகவல் செல்லும்)',
-      );
-
-  // Completion & Report page
-  String get tripSteps => t('Trip Steps', 'பயண நிலைகள்');
-  String get reportProblemTitle => t('Report a Problem', 'பிரச்சனை புகார் செய்');
-  String get problemType => t('Problem Type', 'பிரச்சனை வகை');
-  String get urgency => t('Urgency', 'அவசர நிலை');
-  String get writeDetails =>
-      t('Write short details (e.g. tyre puncture, road block)',
-          'சுருக்கமாக எழுதவும் (எ.கா. டயர் பஞ்சர், சாலை அடைப்பு)');
-  String get sendReport => t('Send to Office', 'அலுவலகத்திற்கு அனுப்பு');
-  String get sentReports => t('Sent Reports', 'அனுப்பிய புகார்கள்');
 
   String alertTypeLabel(AlertType type) {
     return switch (type) {
@@ -181,10 +163,12 @@ class AppStrings {
         t('Vehicle Stopped / Breakdown', 'வாகனம் நின்றது / பழுது'),
       AlertType.unauthorisedDisposal =>
         t('Wrong Dump Location', 'தவறான கழிவு இடம்'),
-      AlertType.tripDelay => t('Trip Delay / Traffic', 'பயண தாமதம் / போக்குவரத்து'),
+      AlertType.tripDelay =>
+        t('Trip Delay / Traffic', 'பயண தாமதம் / போக்குவரத்து'),
       AlertType.missingDisposalPhoto =>
         t('Camera / Photo Issue', 'புகைப்படம் எடுக்க முடியவில்லை'),
-      AlertType.gpsSignalLoss => t('GPS Signal Problem', 'ஜி.பி.எஸ் சிக்னல் இல்லை'),
+      AlertType.gpsSignalLoss =>
+        t('GPS Signal Problem', 'ஜி.பி.எஸ் சிக்னல் இல்லை'),
       AlertType.maintenanceReminder =>
         t('Vehicle Repair Needed', 'வாகன பழுது தேவை'),
       AlertType.unusualDeviation =>

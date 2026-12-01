@@ -20,6 +20,8 @@ create table if not exists public.vehicles (
   capacity_litres integer not null check (capacity_litres > 0),
   owner_id text not null,
   owner_name text not null,
+  owner_phone text not null default '',
+  owner_email text not null default '',
   assigned_driver_id text,
   assigned_driver_name text,
   insurance_expiry timestamptz not null,
@@ -40,6 +42,7 @@ create table if not exists public.drivers (
   email text not null unique,
   licence_number text not null,
   licence_expiry timestamptz not null,
+  login_pin text,
   assigned_vehicle_id text references public.vehicles(id),
   assigned_vehicle_number text,
   employment_status text not null default 'active'
@@ -85,6 +88,9 @@ create table if not exists public.trips (
   photo_timestamp timestamptz,
   photo_lat double precision,
   photo_lng double precision,
+  ml_verified boolean not null default false,
+  ml_labels text not null default '',
+  ml_confidence double precision not null default 0,
   verification_status text not null default 'pending',
   verification_remarks text not null default ''
 );

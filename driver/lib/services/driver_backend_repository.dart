@@ -34,6 +34,11 @@ abstract class DriverBackendRepository {
     required String password,
   });
 
+  Future<String?> signInWithPlateAndPin({
+    required String vehicleNumber,
+    required String pin,
+  });
+
   Future<void> signOut();
 
   Future<DriverBundle> fetchDriverBundle({String? driverId});

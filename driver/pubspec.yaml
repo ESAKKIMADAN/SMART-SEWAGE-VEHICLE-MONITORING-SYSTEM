@@ -41,7 +41,10 @@ dependencies:
   url_launcher: ^6.3.3
   shared_preferences: ^2.5.6
   http: ^1.6.0
-
+  flutter_map: ^8.3.2
+  latlong2: ^0.10.1
+  google_mlkit_text_recognition: ^1.0.3
+  google_mlkit_image_labeling: ^1.0.3
 dev_dependencies:
   flutter_test:
     sdk: flutter

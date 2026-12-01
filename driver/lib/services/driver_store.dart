@@ -20,6 +20,7 @@ import 'gps_tracking_service.dart';
 import 'local_driver_repository.dart';
 import 'offline_sync_service.dart';
 import 'supabase_driver_repository.dart';
+import 'vehicle_ml_service.dart';
 
 /// Result of validating a GPS coordinate against an authorized disposal site.
 class GeofenceCheckResult {
@@ -80,6 +81,7 @@ class DriverStore extends ChangeNotifier {
   final List<GpsPointModel> _recentGpsTrail = [];
   DateTime? _lastBackendGpsSyncAt;
   bool _stoppageWarningActive = false;
+  MlVerificationResult? _lastMlVerification;
 
   // Getters
   AppLanguage get language => _language;
@@ -101,6 +103,13 @@ class DriverStore extends ChangeNotifier {
   GpsPointModel? get currentGps => _currentGps;
   List<GpsPointModel> get recentGpsTrail => List.unmodifiable(_recentGpsTrail);
   bool get stoppageWarningActive => _stoppageWarningActive;
+  MlVerificationResult? get lastMlVerification => _lastMlVerification;
+
+  List<TripModel> get scheduledTrips =>
+      _trips.where((t) => t.status.isOngoing).toList();
+
+  List<TripModel> get completedTrips =>
+      _trips.where((t) => !t.status.isOngoing).toList();
 
   int get stoppedSeconds => _gpsService.currentStoppedSeconds(DateTime.now());
 
@@ -237,6 +246,41 @@ class DriverStore extends ChangeNotifier {
     }
   }
 
+  /// Signs in using scanned/entered vehicle number plate and driver PIN.
+  Future<bool> signInWithPlateAndPin({
+    required String vehicleNumber,
+    required String pin,
+  }) async {
+    _setBusy(true);
+    try {
+      final driverId = await _repository.signInWithPlateAndPin(
+        vehicleNumber: vehicleNumber,
+        pin: pin,
+      );
+      await _loadBundle(driverId: driverId);
+      _isSignedIn = true;
+      _statusMessage = 'Signed in (${vehicle?.registrationNumber ?? vehicleNumber}).';
+      _errorMessage = null;
+      return true;
+    } catch (e) {
+      _errorMessage = e.toString().replaceFirst('Bad state: ', '');
+      return false;
+    } finally {
+      _setBusy(false);
+    }
+  }
+
+  /// Extracts a vehicle registration plate from a scanned camera image.
+  Future<String?> scanPlateFromImage(
+    Uint8List imageBytes, {
+    String? fallbackText,
+  }) {
+    return VehicleMlService.scanNumberPlate(
+      imageBytes,
+      fallbackText: fallbackText,
+    );
+  }
+
   /// Signs in to the configured backend and fetches driver, vehicle, and trips.
   Future<bool> signIn({
     required String email,
@@ -273,8 +317,48 @@ class DriverStore extends ChangeNotifier {
     _currentGps = null;
     _recentGpsTrail.clear();
     _selectedTripId = null;
+    _lastMlVerification = null;
     _statusMessage = 'Signed out.';
     notifyListeners();
+  }
+
+  /// Starts a scheduled work trip and turns on GPS tracking.
+  Future<bool> startWorkTrip(TripModel trip) async {
+    final ok = await transitionTrip(trip, TripStatus.started);
+    if (!ok) return false;
+    _lastMlVerification = null;
+    unawaited(_startTrackingSafely());
+    return true;
+  }
+
+  Future<void> _startTrackingSafely() async {
+    final useSim = kIsWeb ||
+        (defaultTargetPlatform != TargetPlatform.android &&
+            defaultTargetPlatform != TargetPlatform.iOS);
+    await startLiveTracking(simulated: useSim);
+    if (!_isTrackingLive) {
+      await startLiveTracking(simulated: true);
+      _errorMessage = null;
+      notifyListeners();
+    }
+  }
+
+  /// Marks customer collection work as done and moves trip to transit toward
+  /// the assigned disposal/release location.
+  Future<bool> markCustomerWorkDone(TripModel trip) async {
+    if (trip.status == TripStatus.started) {
+      final collected = await transitionTrip(
+        trip,
+        TripStatus.collectionCompleted,
+      );
+      if (!collected) return false;
+      final latest = activeTrip ?? trip;
+      return transitionTrip(latest, TripStatus.inTransit);
+    }
+    if (trip.status == TripStatus.collectionCompleted) {
+      return transitionTrip(trip, TripStatus.inTransit);
+    }
+    return false;
   }
 
   Future<void> refreshData() async {
@@ -586,6 +670,22 @@ class DriverStore extends ChangeNotifier {
 
     _setBusy(true);
     try {
+      final disposalName =
+          disposal?.name ?? trip.disposalLocationName;
+      final mlResult = await VehicleMlService.verifyDisposalPhoto(
+        imageBytes: imageBytes,
+        expectedVehicleNumber:
+            _vehicle?.registrationNumber ?? trip.vehicleNumber,
+        isInsideDisposalGeofence: !outsideGeofence,
+        disposalSiteName: disposalName,
+      );
+      _lastMlVerification = mlResult;
+
+      if (!mlResult.vehicleRecognized) {
+        _errorMessage = mlResult.summary;
+        return false;
+      }
+
       final now = DateTime.now();
       String photoUrl;
       try {
@@ -600,8 +700,8 @@ class DriverStore extends ChangeNotifier {
       }
 
       final remarks = outsideGeofence && distanceMeters != null
-          ? 'Uploaded ${GeoUtils.formatDistance(distanceMeters)} outside geofence (flagged for admin review).'
-          : 'Uploaded inside authorized geofence.';
+          ? 'Uploaded ${GeoUtils.formatDistance(distanceMeters)} outside geofence (flagged). ${mlResult.summary}'
+          : mlResult.summary;
 
       var updated = trip.copyWith(
         samplePhotoTitle: fileName,
@@ -609,6 +709,9 @@ class DriverStore extends ChangeNotifier {
         photoTimestamp: now,
         photoLat: gps.latitude,
         photoLng: gps.longitude,
+        mlVerified: mlResult.isFullyVerified,
+        mlLabels: mlResult.detectedLabels.join(', '),
+        mlConfidence: mlResult.confidence,
         verificationStatus: DisposalVerificationStatus.pending,
         verificationRemarks: remarks,
       );

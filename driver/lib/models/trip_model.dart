@@ -75,6 +75,9 @@ class TripModel {
     this.photoTimestamp,
     this.photoLat,
     this.photoLng,
+    this.mlVerified = false,
+    this.mlLabels = '',
+    this.mlConfidence = 0,
     this.verificationStatus = DisposalVerificationStatus.pending,
     this.verificationRemarks = '',
   });
@@ -102,6 +105,9 @@ class TripModel {
   final DateTime? photoTimestamp;
   final double? photoLat;
   final double? photoLng;
+  final bool mlVerified;
+  final String mlLabels;
+  final double mlConfidence;
   final DisposalVerificationStatus verificationStatus;
   final String verificationRemarks;
 
@@ -133,6 +139,9 @@ class TripModel {
     DateTime? photoTimestamp,
     double? photoLat,
     double? photoLng,
+    bool? mlVerified,
+    String? mlLabels,
+    double? mlConfidence,
     DisposalVerificationStatus? verificationStatus,
     String? verificationRemarks,
   }) {
@@ -160,6 +169,9 @@ class TripModel {
       photoTimestamp: photoTimestamp ?? this.photoTimestamp,
       photoLat: photoLat ?? this.photoLat,
       photoLng: photoLng ?? this.photoLng,
+      mlVerified: mlVerified ?? this.mlVerified,
+      mlLabels: mlLabels ?? this.mlLabels,
+      mlConfidence: mlConfidence ?? this.mlConfidence,
       verificationStatus: verificationStatus ?? this.verificationStatus,
       verificationRemarks: verificationRemarks ?? this.verificationRemarks,
     );
@@ -196,6 +208,9 @@ class TripModel {
           : null,
       photoLat: (json['photo_lat'] as num?)?.toDouble(),
       photoLng: (json['photo_lng'] as num?)?.toDouble(),
+      mlVerified: json['ml_verified'] as bool? ?? false,
+      mlLabels: json['ml_labels'] as String? ?? '',
+      mlConfidence: (json['ml_confidence'] as num?)?.toDouble() ?? 0,
       verificationStatus: DisposalVerificationStatus.fromName(
         json['verification_status'] as String?,
       ),
@@ -227,6 +242,9 @@ class TripModel {
         'photo_timestamp': photoTimestamp?.toIso8601String(),
         'photo_lat': photoLat,
         'photo_lng': photoLng,
+        'ml_verified': mlVerified,
+        'ml_labels': mlLabels,
+        'ml_confidence': mlConfidence,
         'verification_status': verificationStatus.name,
         'verification_remarks': verificationRemarks,
       };

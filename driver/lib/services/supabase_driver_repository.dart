@@ -53,6 +53,53 @@ class SupabaseDriverRepository implements DriverBackendRepository {
   }
 
   @override
+  Future<String?> signInWithPlateAndPin({
+    required String vehicleNumber,
+    required String pin,
+  }) async {
+    final cleanPlate = VehicleModel.normalizePlate(vehicleNumber);
+    if (cleanPlate.isEmpty || pin.trim().isEmpty) {
+      throw StateError('Enter both vehicle number and PIN.');
+    }
+
+    final vehicleRows = await _client
+        .from('vehicles')
+        .select('id, registration_number, assigned_driver_id');
+
+    Map<String, dynamic>? matchedVehicle;
+    for (final row in vehicleRows as List<dynamic>) {
+      final map = Map<String, dynamic>.from(row as Map);
+      final reg = map['registration_number'] as String? ?? '';
+      if (VehicleModel.normalizePlate(reg) == cleanPlate) {
+        matchedVehicle = map;
+        break;
+      }
+    }
+
+    if (matchedVehicle == null ||
+        matchedVehicle['assigned_driver_id'] == null) {
+      throw StateError('No driver assigned to vehicle $vehicleNumber.');
+    }
+
+    final driverRow = await _client
+        .from('drivers')
+        .select('id, email, login_pin')
+        .eq('id', matchedVehicle['assigned_driver_id'] as String)
+        .single();
+
+    final storedPin = driverRow['login_pin'] as String?;
+    if (storedPin != null &&
+        storedPin.isNotEmpty &&
+        storedPin != pin.trim()) {
+      throw StateError('Invalid PIN for vehicle $vehicleNumber.');
+    }
+
+    final email = driverRow['email'] as String;
+    await _client.auth.signInWithPassword(email: email, password: pin.trim());
+    return driverRow['id'] as String;
+  }
+
+  @override
   Future<void> signOut() async {
     await _client.auth.signOut();
   }

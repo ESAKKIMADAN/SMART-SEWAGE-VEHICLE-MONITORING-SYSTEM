@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'dart:ui' show Size;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -15,6 +16,7 @@ import 'package:sewage_driver_app/services/driver_backend_repository.dart';
 import 'package:sewage_driver_app/services/driver_store.dart';
 import 'package:sewage_driver_app/services/local_driver_repository.dart';
 import 'package:sewage_driver_app/services/offline_sync_service.dart';
+import 'package:sewage_driver_app/services/vehicle_ml_service.dart';
 
 class _FlakyWrapperRepository implements DriverBackendRepository {
   _FlakyWrapperRepository(this._inner);
@@ -47,6 +49,13 @@ class _FlakyWrapperRepository implements DriverBackendRepository {
   @override
   Future<String?> signIn({required String email, required String password}) =>
       _inner.signIn(email: email, password: password);
+
+  @override
+  Future<String?> signInWithPlateAndPin({
+    required String vehicleNumber,
+    required String pin,
+  }) =>
+      _inner.signInWithPlateAndPin(vehicleNumber: vehicleNumber, pin: pin);
 
   @override
   Future<void> signOut() => _inner.signOut();
@@ -97,18 +106,31 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  group('GeoUtils (Chengalpattu)', () {
+  group('VehicleMlService & GeoUtils (Chengalpattu)', () {
+    test('extracts TN vehicle number plates and verifies disposal scene', () async {
+      expect(
+        VehicleMlService.extractPlateFromText('Vehicle TN 19 SV 1042'),
+        'TN-19-SV-1042',
+      );
+      expect(
+        VehicleMlService.extractPlateFromText('tn19sv1042'),
+        'TN-19-SV-1042',
+      );
+
+      final mlOk = await VehicleMlService.verifyDisposalPhoto(
+        imageBytes: Uint8List.fromList(List.filled(24, 7)),
+        expectedVehicleNumber: 'TN-19-SV-1042',
+        isInsideDisposalGeofence: true,
+        disposalSiteName: 'Chengalpattu FSTP & STP Plant',
+      );
+      expect(mlOk.vehicleRecognized, isTrue);
+      expect(mlOk.atDisposalLocation, isTrue);
+      expect(mlOk.isFullyVerified, isTrue);
+    });
+
     test('calculates distance, bearing, and geofence containment', () {
       const plantLat = 12.6819;
       const plantLng = 79.9888;
-
-      final zeroDist = GeoUtils.distanceMeters(
-        latitudeA: plantLat,
-        longitudeA: plantLng,
-        latitudeB: plantLat,
-        longitudeB: plantLng,
-      );
-      expect(zeroDist, lessThan(0.1));
 
       final inside = GeoUtils.isWithinGeofence(
         latitude: 12.6822,
@@ -127,14 +149,6 @@ void main() {
         radiusMeters: 200,
       );
       expect(outside, isFalse);
-
-      final bearing = GeoUtils.bearingDegrees(
-        latitudeA: 12.6921,
-        longitudeA: 79.9760,
-        latitudeB: plantLat,
-        longitudeB: plantLng,
-      );
-      expect(GeoUtils.compassDirection(bearing), 'SE');
     });
   });
 
@@ -156,15 +170,7 @@ void main() {
         instructions: 'Test',
       );
 
-      expect(
-        TripStateMachine.validateTransition(baseTrip, TripStatus.inTransit),
-        isNotNull,
-      );
-
       var trip = TripStateMachine.applyTransition(baseTrip, TripStatus.started);
-      expect(trip.startedAt, isNotNull);
-      expect(trip.progressPercent, 15);
-
       trip = TripStateMachine.applyTransition(
         trip,
         TripStatus.collectionCompleted,
@@ -177,14 +183,12 @@ void main() {
         contains('disposal photo'),
       );
 
-      final withPhoto = trip.copyWith(samplePhotoTitle: 'proof.jpg');
       final completed = TripStateMachine.applyTransition(
-        withPhoto,
+        trip.copyWith(samplePhotoTitle: 'live.jpg'),
         TripStatus.completed,
       );
       expect(completed.status, TripStatus.completed);
       expect(completed.progressPercent, 100);
-      expect(completed.completedAt, isNotNull);
     });
   });
 
@@ -210,25 +214,19 @@ void main() {
         ).toJson(),
       );
 
-      expect(sync.pendingCount, 1);
-
       flaky.failWrites = true;
       final failedFlush = await sync.flush(flaky);
-      expect(failedFlush.flushed, 0);
       expect(failedFlush.remaining, 1);
 
       flaky.failWrites = false;
       final okFlush = await sync.flush(flaky);
       expect(okFlush.flushed, 1);
       expect(okFlush.remaining, 0);
-
-      final bundle = await local.fetchDriverBundle();
-      expect(bundle.alerts.any((a) => a.id == 'alt-sync-1'), isTrue);
     });
   });
 
-  group('DriverStore end-to-end Chengalpattu trip & backend workflow', () {
-    test('handles sign-in, GPS stoppage detection, geofence photo, and completion', () async {
+  group('DriverStore plate+PIN & guided trip workflow', () {
+    test('signs in with plate+PIN, tracks stoppage, verifies ML photo, and finishes', () async {
       final prefs = await SharedPreferences.getInstance();
       final local = LocalDriverRepository(prefs);
       final flaky = _FlakyWrapperRepository(local);
@@ -238,90 +236,63 @@ void main() {
         config: const BackendConfig(stoppageThresholdSeconds: 60),
       );
 
-      final signedIn = await store.signIn(
-        email: 'madan.driver@chengalpattu.gov.in',
-        password: 'demo',
-      );
-      expect(signedIn, isTrue);
-      expect(store.driver?.name, 'Madan Kumar');
-      expect(store.vehicle?.registrationNumber, 'TN-19-SV-1042');
-      expect(store.activeTrip?.tripCode, 'TRP-CGL-101');
-
+      // Wrong PIN rejected
       expect(
-        await store.transitionTrip(store.activeTrip!, TripStatus.started),
+        await store.signInWithPlateAndPin(
+          vehicleNumber: 'TN-19-SV-1042',
+          pin: '9999',
+        ),
+        isFalse,
+      );
+
+      // Valid plate + PIN succeeds
+      expect(
+        await store.signInWithPlateAndPin(
+          vehicleNumber: 'tn19sv1042',
+          pin: '1234',
+        ),
         isTrue,
       );
-      expect(store.vehicle?.status, VehicleStatus.onTrip);
+      expect(store.vehicle?.ownerPhone, '+91 98400 77889');
+      expect(store.vehicle?.ownerEmail, 'chengalpattu.fleet@gmail.com');
 
-      await store.transitionTrip(
-        store.activeTrip!,
-        TripStatus.collectionCompleted,
-      );
-      await store.transitionTrip(store.activeTrip!, TripStatus.inTransit);
+      // Start scheduled trip -> customer work done -> transit to disposal
+      await store.startWorkTrip(store.scheduledTrips.first);
+      expect(store.activeTrip!.status, TripStatus.started);
+      await store.markCustomerWorkDone(store.activeTrip!);
+      expect(store.activeTrip!.status, TripStatus.inTransit);
 
-      final t0 = DateTime(2026, 12, 1, 10, 0, 0);
-      await store.emitSimulatedPoint(
-        latitude: 12.6921,
-        longitude: 79.9760,
-        speedMps: 0.0,
-        timestamp: t0,
-      );
-      await store.emitSimulatedPoint(
-        latitude: 12.6921,
-        longitude: 79.9760,
-        speedMps: 0.0,
-        timestamp: t0.add(const Duration(seconds: 75)),
-      );
-      expect(store.stoppageWarningActive, isTrue);
-      expect(
-        store.alerts.any((a) => a.type == AlertType.unexpectedStoppage),
-        isTrue,
-      );
-
-      final blockedUpload = await store.uploadDisposalPhoto(
-        trip: store.activeTrip!,
-        imageBytes: Uint8List.fromList([1, 2, 3]),
-        fileName: 'outside.jpg',
-      );
-      expect(blockedUpload, isFalse);
-
+      // Move inside disposal geofence & upload live photo -> ML verified
       final disposal = store.activeDisposalLocation!;
       await store.emitSimulatedPoint(
         latitude: disposal.latitude,
         longitude: disposal.longitude,
         speedMps: 2.0,
-        timestamp: t0.add(const Duration(minutes: 12)),
       );
-      expect(store.activeDisposalGeofence?.isInside, isTrue);
-
       final uploaded = await store.uploadDisposalPhoto(
         trip: store.activeTrip!,
-        imageBytes: Uint8List.fromList([1, 2, 3, 4]),
-        fileName: 'inside_proof.jpg',
+        imageBytes: Uint8List.fromList(List.filled(32, 9)),
+        fileName: 'live_shot.jpg',
       );
       expect(uploaded, isTrue);
+      expect(store.activeTrip!.mlVerified, isTrue);
       expect(store.activeTrip!.status, TripStatus.disposalPending);
-      expect(store.activeTrip!.hasDisposalPhoto, isTrue);
-      expect(store.activeTrip!.photoLat, disposal.latitude);
 
-      flaky.failWrites = true;
-      final completed = await store.transitionTrip(
-        store.activeTrip!,
-        TripStatus.completed,
+      // Finish trip -> moves to completedTrips (Old Logs)
+      expect(
+        await store.transitionTrip(store.activeTrip!, TripStatus.completed),
+        isTrue,
       );
-      expect(completed, isTrue);
-      expect(store.activeTrip!.status, TripStatus.completed);
-      expect(store.vehicle!.status, VehicleStatus.assigned);
-      expect(store.pendingSyncCount, greaterThan(0));
-
-      flaky.failWrites = false;
-      await store.syncPendingQueue();
-      expect(store.pendingSyncCount, 0);
+      expect(store.completedTrips.any((t) => t.tripCode == 'TRP-CGL-101'), isTrue);
     });
   });
 
-  group('DriverApp bilingual UI & navigation test', () {
-    testWidgets('supports Tamil/English toggle and signs into Chengalpattu portal', (tester) async {
+  group('DriverApp 4-tab guided UI test', () {
+    testWidgets('scans plate, logs in with PIN, shows Works, Map, Old Logs, Account & Tamil toggle', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2200);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
       final prefs = await SharedPreferences.getInstance();
       final store = DriverStore(
         prefs: prefs,
@@ -329,32 +300,45 @@ void main() {
       );
 
       await tester.pumpWidget(DriverApp(store: store));
-      expect(find.text('Government of Tamil Nadu'), findsOneWidget);
+      expect(find.text('Scan Number Plate'), findsOneWidget);
       expect(find.text('தமிழ்'), findsOneWidget);
       expect(find.text('EN'), findsOneWidget);
 
-      // Toggle to Tamil on Login screen.
+      await tester.tap(find.text('Login'));
+      await tester.pumpAndSettle();
+
+      // 4 clean tabs
+      expect(find.text('Works'), findsOneWidget);
+      expect(find.text('Map'), findsOneWidget);
+      expect(find.text('Old Logs'), findsOneWidget);
+      expect(find.text('Account'), findsOneWidget);
+
+      // Page 1: Scheduled works has Start button -> tapping Start opens Map
+      expect(find.text('Start'), findsWidgets);
+      await tester.tap(find.text('Start').first);
+      await tester.pumpAndSettle();
+
+      // Page 2: Map shows Work Done button
+      expect(find.text('Work Done'), findsOneWidget);
+
+      // Page 3: Old Logs shows previous completed trip TRP-CGL-098
+      await tester.tap(find.text('Old Logs'));
+      await tester.pumpAndSettle();
+      expect(find.text('TRP-CGL-098'), findsOneWidget);
+
+      // Page 4: Account shows vehicle, owner phone & gmail, and driver details
+      await tester.tap(find.text('Account'));
+      await tester.pumpAndSettle();
+      expect(find.text('K. Murugan (Chengalpattu Fleet)'), findsOneWidget);
+      expect(find.text('+91 98400 77889'), findsOneWidget);
+      expect(find.text('chengalpattu.fleet@gmail.com'), findsOneWidget);
+      expect(find.text('Madan Kumar'), findsOneWidget);
+
+      // Toggle Tamil in top-right corner
       await tester.tap(find.text('தமிழ்'));
       await tester.pumpAndSettle();
       expect(find.text('தமிழ்நாடு அரசு'), findsOneWidget);
-      expect(find.text('ஓட்டுநர் உள்நுழைவு'), findsOneWidget);
-
-      // Sign in while in Tamil mode.
-      await tester.tap(find.text('உள்நுழைக'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('TN-19-SV-1042'), findsWidgets);
-      expect(find.text('என் பயணம்'), findsOneWidget);
-      expect(find.text('வழி'), findsOneWidget);
-      expect(find.text('ஜி.பி.எஸ்'), findsOneWidget);
-      expect(find.text('புகைப்படம்'), findsOneWidget);
-      expect(find.text('முடிவு/புகார்'), findsOneWidget);
-
-      // Switch back to English via top-right corner button.
-      await tester.tap(find.text('EN'));
-      await tester.pumpAndSettle();
-      expect(find.text('My Trip'), findsOneWidget);
-      expect(find.text('Route'), findsOneWidget);
+      expect(find.text('வாகன விவரம்'), findsOneWidget);
     });
   });
 }

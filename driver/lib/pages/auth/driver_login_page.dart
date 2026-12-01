@@ -1,9 +1,13 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../services/driver_store.dart';
 import '../../widgets/common_widgets.dart';
 
-/// Simple government driver sign-in page with Tamil / English toggle.
+/// Driver login using Number Plate Scan (username) + PIN (password).
 class DriverLoginPage extends StatefulWidget {
   const DriverLoginPage({super.key, required this.store});
 
@@ -14,13 +18,14 @@ class DriverLoginPage extends StatefulWidget {
 }
 
 class _DriverLoginPageState extends State<DriverLoginPage> {
-  final _emailController =
-      TextEditingController(text: 'madan.driver@chengalpattu.gov.in');
-  final _passwordController = TextEditingController(text: 'demo1234');
+  final ImagePicker _picker = ImagePicker();
+  final _plateController = TextEditingController(text: 'TN-19-SV-1042');
+  final _pinController = TextEditingController(text: '1234');
   late final TextEditingController _urlController;
   late final TextEditingController _anonKeyController;
   bool _useSupabase = false;
   bool _showServerSettings = false;
+  bool _scanningPlate = false;
 
   @override
   void initState() {
@@ -36,17 +41,69 @@ class _DriverLoginPageState extends State<DriverLoginPage> {
 
   @override
   void dispose() {
-    _emailController.dispose();
-    _passwordController.dispose();
+    _plateController.dispose();
+    _pinController.dispose();
     _urlController.dispose();
     _anonKeyController.dispose();
     super.dispose();
   }
 
-  Future<void> _submitSignIn() async {
-    await widget.store.signIn(
-      email: _emailController.text,
-      password: _passwordController.text,
+  Future<void> _scanNumberPlate() async {
+    setState(() => _scanningPlate = true);
+    try {
+      Uint8List bytes;
+      if (kIsWeb) {
+        // Web demo fallback simulates scanning the vehicle plate via OCR text.
+        bytes = Uint8List.fromList(utf8.encode('TN-19-SV-1042'));
+      } else {
+        final photo = await _picker.pickImage(
+          source: ImageSource.camera,
+          preferredCameraDevice: CameraDevice.rear,
+          imageQuality: 80,
+          maxWidth: 1600,
+        );
+        if (photo == null) return;
+        bytes = await photo.readAsBytes();
+      }
+
+      final detected = await widget.store.scanPlateFromImage(
+        bytes,
+        fallbackText: kIsWeb ? 'TN-19-SV-1042' : null,
+      );
+
+      if (!mounted) return;
+      if (detected != null) {
+        _plateController.text = detected;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${widget.store.strings.plateScanned}: $detected')),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              widget.store.strings.t(
+                'Plate not clear. Please type vehicle number or scan again.',
+                'நம்பர் பிளேட் தெளிவில்லை. மீண்டும் ஸ்கேன் செய்யவும் அல்லது தட்டச்சு செய்யவும்.',
+              ),
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('$e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _scanningPlate = false);
+    }
+  }
+
+  Future<void> _submitLogin() async {
+    await widget.store.signInWithPlateAndPin(
+      vehicleNumber: _plateController.text,
+      pin: _pinController.text,
     );
   }
 
@@ -84,20 +141,32 @@ class _DriverLoginPageState extends State<DriverLoginPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        SizedBox(
+                          height: 48,
+                          child: OutlinedButton.icon(
+                            onPressed: _scanningPlate ? null : _scanNumberPlate,
+                            icon: const Icon(Icons.document_scanner),
+                            label: Text(s.scanNumberPlate),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
                         TextField(
-                          controller: _emailController,
-                          keyboardType: TextInputType.emailAddress,
+                          controller: _plateController,
+                          textCapitalization: TextCapitalization.characters,
                           decoration: InputDecoration(
-                            labelText: s.emailLabel,
+                            labelText: s.plateNumberLabel,
+                            prefixIcon: const Icon(Icons.directions_car),
                             border: const OutlineInputBorder(),
                           ),
                         ),
                         const SizedBox(height: 12),
                         TextField(
-                          controller: _passwordController,
+                          controller: _pinController,
                           obscureText: true,
+                          keyboardType: TextInputType.number,
                           decoration: InputDecoration(
-                            labelText: s.passwordLabel,
+                            labelText: s.pinLabel,
+                            prefixIcon: const Icon(Icons.pin),
                             border: const OutlineInputBorder(),
                           ),
                         ),
@@ -105,7 +174,7 @@ class _DriverLoginPageState extends State<DriverLoginPage> {
                         SizedBox(
                           height: 48,
                           child: FilledButton(
-                            onPressed: store.isBusy ? null : _submitSignIn,
+                            onPressed: store.isBusy ? null : _submitLogin,
                             child: store.isBusy
                                 ? const SizedBox(
                                     height: 18,

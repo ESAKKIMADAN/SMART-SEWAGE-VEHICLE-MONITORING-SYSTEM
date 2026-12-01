@@ -18,7 +18,7 @@ class LocalDriverRepository implements DriverBackendRepository {
 
   final SharedPreferences _prefs;
 
-  static const String _storageKey = 'driver_local_backend_v2';
+  static const String _storageKey = 'driver_local_backend_v3';
 
   @override
   String get backendLabel => 'Local Persistent Backend (Demo / Offline)';
@@ -58,6 +58,34 @@ class LocalDriverRepository implements DriverBackendRepository {
       throw StateError(
         'Demo mode recognizes driver email ${driver.email} (or leave blank for quick demo sign-in).',
       );
+    }
+    return driver.id;
+  }
+
+  @override
+  Future<String?> signInWithPlateAndPin({
+    required String vehicleNumber,
+    required String pin,
+  }) async {
+    final state = _readOrSeed();
+    final driver = DriverModel.fromJson(
+      Map<String, dynamic>.from(state['driver'] as Map),
+    );
+    final vehicle = VehicleModel.fromJson(
+      Map<String, dynamic>.from(state['vehicle'] as Map),
+    );
+    final expectedPin = state['driver_pin'] as String? ?? '1234';
+
+    final inputPlate = VehicleModel.normalizePlate(vehicleNumber);
+    final expectedPlate = VehicleModel.normalizePlate(vehicle.registrationNumber);
+
+    if (inputPlate != expectedPlate) {
+      throw StateError(
+        'Vehicle plate $vehicleNumber not found (Demo plate: ${vehicle.registrationNumber}).',
+      );
+    }
+    if (pin.trim() != expectedPin) {
+      throw StateError('Wrong PIN (Demo PIN: $expectedPin).');
     }
     return driver.id;
   }
@@ -194,7 +222,9 @@ class LocalDriverRepository implements DriverBackendRepository {
       vehicleType: 'Vacuum Suction Tanker',
       capacityLitres: 6000,
       ownerId: 'own-01',
-      ownerName: 'Chengalpattu Town & Panchayat Sanitation Fleet',
+      ownerName: 'K. Murugan (Chengalpattu Fleet)',
+      ownerPhone: '+91 98400 77889',
+      ownerEmail: 'chengalpattu.fleet@gmail.com',
       assignedDriverId: driver.id,
       assignedDriverName: driver.name,
       insuranceExpiry: now.add(const Duration(days: 95)),
@@ -273,10 +303,40 @@ class LocalDriverRepository implements DriverBackendRepository {
         instructions:
             'Afternoon shift clearance. Meet ward supervisor at gate.',
       ),
+      TripModel(
+        id: 'trip-00',
+        panchayatId: panchayatId,
+        tripCode: 'TRP-CGL-098',
+        vehicleId: vehicle.id,
+        vehicleNumber: vehicle.registrationNumber,
+        driverId: driver.id,
+        driverName: driver.name,
+        collectionLocation: 'Chengalpattu Government Hospital Quarter',
+        collectionLat: 12.6875,
+        collectionLng: 79.9812,
+        disposalLocationId: 'disp-01',
+        disposalLocationName: 'Chengalpattu FSTP & STP Plant',
+        scheduledAt: now.subtract(const Duration(days: 1, hours: 2)),
+        startedAt: now.subtract(const Duration(days: 1, hours: 1, minutes: 50)),
+        completedAt: now.subtract(const Duration(days: 1, hours: 1)),
+        status: TripStatus.completed,
+        instructions: 'Completed yesterday morning.',
+        progressPercent: 100,
+        samplePhotoTitle: 'live_shot_cgl_098.jpg',
+        photoTimestamp: now.subtract(const Duration(days: 1, hours: 1, minutes: 5)),
+        photoLat: 12.6819,
+        photoLng: 79.9888,
+        mlVerified: true,
+        mlLabels: 'Sewage Tanker Vehicle, Disposal Site',
+        mlConfidence: 0.91,
+        verificationStatus: DisposalVerificationStatus.approved,
+        verificationRemarks: 'Verified inside Chengalpattu FSTP geofence.',
+      ),
     ];
 
     return {
       'driver': driver.toJson(),
+      'driver_pin': '1234',
       'vehicle': vehicle.toJson(),
       'disposal_locations': disposalLocations.map((e) => e.toJson()).toList(),
       'trips': trips.map((e) => e.toJson()).toList(),

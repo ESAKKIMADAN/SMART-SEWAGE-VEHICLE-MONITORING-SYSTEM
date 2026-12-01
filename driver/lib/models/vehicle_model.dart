@@ -27,6 +27,8 @@ class VehicleModel {
     required this.capacityLitres,
     required this.ownerId,
     required this.ownerName,
+    this.ownerPhone = '',
+    this.ownerEmail = '',
     this.assignedDriverId,
     this.assignedDriverName,
     required this.insuranceExpiry,
@@ -44,6 +46,8 @@ class VehicleModel {
   final int capacityLitres;
   final String ownerId;
   final String ownerName;
+  final String ownerPhone;
+  final String ownerEmail;
   final String? assignedDriverId;
   final String? assignedDriverName;
   final DateTime insuranceExpiry;
@@ -52,6 +56,9 @@ class VehicleModel {
   final double? lastKnownLat;
   final double? lastKnownLng;
   final DateTime? lastLocationUpdate;
+
+  static String normalizePlate(String raw) =>
+      raw.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
 
   bool isInsuranceExpiringSoon(DateTime now) =>
       insuranceExpiry.difference(now).inDays <= 30;
@@ -67,7 +74,10 @@ class VehicleModel {
     int? capacityLitres,
     String? ownerId,
     String? ownerName,
+    String? ownerPhone,
+    String? ownerEmail,
     String? assignedDriverId,
+    bool clearAssignedDriver = false,
     String? assignedDriverName,
     DateTime? insuranceExpiry,
     DateTime? fitnessExpiry,
@@ -84,8 +94,14 @@ class VehicleModel {
       capacityLitres: capacityLitres ?? this.capacityLitres,
       ownerId: ownerId ?? this.ownerId,
       ownerName: ownerName ?? this.ownerName,
-      assignedDriverId: assignedDriverId ?? this.assignedDriverId,
-      assignedDriverName: assignedDriverName ?? this.assignedDriverName,
+      ownerPhone: ownerPhone ?? this.ownerPhone,
+      ownerEmail: ownerEmail ?? this.ownerEmail,
+      assignedDriverId: clearAssignedDriver
+          ? null
+          : (assignedDriverId ?? this.assignedDriverId),
+      assignedDriverName: clearAssignedDriver
+          ? null
+          : (assignedDriverName ?? this.assignedDriverName),
       insuranceExpiry: insuranceExpiry ?? this.insuranceExpiry,
       fitnessExpiry: fitnessExpiry ?? this.fitnessExpiry,
       status: status ?? this.status,
@@ -104,6 +120,8 @@ class VehicleModel {
       capacityLitres: (json['capacity_litres'] as num).toInt(),
       ownerId: json['owner_id'] as String,
       ownerName: json['owner_name'] as String,
+      ownerPhone: json['owner_phone'] as String? ?? '',
+      ownerEmail: json['owner_email'] as String? ?? '',
       assignedDriverId: json['assigned_driver_id'] as String?,
       assignedDriverName: json['assigned_driver_name'] as String?,
       insuranceExpiry: DateTime.parse(json['insurance_expiry'] as String),
@@ -125,6 +143,8 @@ class VehicleModel {
         'capacity_litres': capacityLitres,
         'owner_id': ownerId,
         'owner_name': ownerName,
+        'owner_phone': ownerPhone,
+        'owner_email': ownerEmail,
         'assigned_driver_id': assignedDriverId,
         'assigned_driver_name': assignedDriverName,
         'insurance_expiry': insuranceExpiry.toIso8601String(),
