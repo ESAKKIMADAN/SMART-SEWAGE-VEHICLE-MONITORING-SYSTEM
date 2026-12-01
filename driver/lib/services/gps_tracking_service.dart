@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../core/config/backend_config.dart';
@@ -25,11 +26,13 @@ class GpsTrackingService {
 
   /// Ensures device location service is enabled and permission is granted.
   Future<void> ensureLocationPermission() async {
-    final serviceEnabled = await Geolocator.isLocationServiceEnabled();
-    if (!serviceEnabled) {
-      throw StateError(
-        'Device GPS / Location Services are turned off. Please enable GPS.',
-      );
+    if (!kIsWeb) {
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        throw StateError(
+          'Device GPS / Location Services are turned off. Please enable GPS.',
+        );
+      }
     }
 
     var permission = await Geolocator.checkPermission();
@@ -41,22 +44,24 @@ class GpsTrackingService {
     }
     if (permission == LocationPermission.deniedForever) {
       throw StateError(
-        'Location permission permanently denied. Enable it in Android App Settings.',
+        'Location permission permanently denied. Enable it in App/Browser Settings.',
       );
     }
   }
 
-  /// Captures a single high-accuracy GPS fix from the device.
+  /// Captures a single high-accuracy GPS fix from the device or browser.
   Future<GpsPointModel> captureCurrentPoint({
     required String panchayatId,
     String? tripId,
     required String vehicleId,
     required String driverId,
+    Duration timeLimit = const Duration(seconds: 8),
   }) async {
     await ensureLocationPermission();
     final position = await Geolocator.getCurrentPosition(
-      locationSettings: const LocationSettings(
+      locationSettings: LocationSettings(
         accuracy: LocationAccuracy.high,
+        timeLimit: timeLimit,
       ),
     );
     return _fromPosition(

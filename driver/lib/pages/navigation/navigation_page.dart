@@ -32,9 +32,18 @@ class NavigationPage extends StatefulWidget {
 
 class _NavigationPageState extends State<NavigationPage> {
   final ImagePicker _picker = ImagePicker();
+  final MapController _mapController = MapController();
+  bool _mapReady = false;
+  LatLng? _lastCenteredPoint;
   Uint8List? _capturedBytes;
   String? _capturedName;
   DateTime? _capturedAt;
+
+  @override
+  void dispose() {
+    _mapController.dispose();
+    super.dispose();
+  }
 
   Future<void> _openGoogleMaps(double lat, double lng) async {
     final uri = Uri.parse(
@@ -227,102 +236,162 @@ class _NavigationPageState extends State<NavigationPage> {
         ? LatLng(trip.startLat!, trip.startLng!)
         : null;
 
+    if (_mapReady &&
+        (_lastCenteredPoint == null ||
+            _lastCenteredPoint!.latitude != vehicleLatLng.latitude ||
+            _lastCenteredPoint!.longitude != vehicleLatLng.longitude)) {
+      _lastCenteredPoint = vehicleLatLng;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _mapReady) {
+          _mapController.move(vehicleLatLng, 14.0);
+        }
+      });
+    }
+
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
-        // Visual Route Map
+        // Visual Route Map with auto-centering and manual Update My GPS button
         ClipRRect(
           borderRadius: BorderRadius.circular(12),
           child: SizedBox(
-            height: 185,
-            child: FlutterMap(
-              options: MapOptions(
-                initialCenter: vehicleLatLng,
-                initialZoom: 13.0,
-              ),
+            height: 195,
+            child: Stack(
               children: [
-                TileLayer(
-                  urlTemplate:
-                      'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                  userAgentPackageName: 'com.chengalpattu.sewage_driver_app',
-                ),
-                if (disposalLatLng != null && disposal != null)
-                  CircleLayer(
-                    circles: [
-                      if (customerLatLng != null)
-                        CircleMarker(
-                          point: customerLatLng,
-                          radius: trip.collectionGeofenceMeters,
-                          useRadiusInMeter: true,
-                          color: Colors.orange.withValues(alpha: 0.16),
-                          borderColor: Colors.orange.shade700,
-                          borderStrokeWidth: 2,
-                        ),
-                      CircleMarker(
-                        point: disposalLatLng,
-                        radius: disposal.geofenceRadiusMeters,
-                        useRadiusInMeter: true,
-                        color: Colors.green.withValues(alpha: 0.20),
-                        borderColor: Colors.green.shade700,
-                        borderStrokeWidth: 2,
-                      ),
-                    ],
+                FlutterMap(
+                  mapController: _mapController,
+                  options: MapOptions(
+                    initialCenter: vehicleLatLng,
+                    initialZoom: 14.0,
+                    onMapReady: () {
+                      _mapReady = true;
+                      _lastCenteredPoint = vehicleLatLng;
+                    },
                   ),
-                PolylineLayer(
-                  polylines: [
-                    Polyline(
-                      points: [
-                        ?startLatLng,
-                        vehicleLatLng,
-                        ?customerLatLng,
-                        ?disposalLatLng,
+                  children: [
+                    TileLayer(
+                      urlTemplate:
+                          'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                      userAgentPackageName: 'com.chengalpattu.sewage_driver_app',
+                    ),
+                    if (disposalLatLng != null && disposal != null)
+                      CircleLayer(
+                        circles: [
+                          if (customerLatLng != null)
+                            CircleMarker(
+                              point: customerLatLng,
+                              radius: trip.collectionGeofenceMeters,
+                              useRadiusInMeter: true,
+                              color: Colors.orange.withValues(alpha: 0.16),
+                              borderColor: Colors.orange.shade700,
+                              borderStrokeWidth: 2,
+                            ),
+                          CircleMarker(
+                            point: disposalLatLng,
+                            radius: disposal.geofenceRadiusMeters,
+                            useRadiusInMeter: true,
+                            color: Colors.green.withValues(alpha: 0.20),
+                            borderColor: Colors.green.shade700,
+                            borderStrokeWidth: 2,
+                          ),
+                        ],
+                      ),
+                    PolylineLayer(
+                      polylines: [
+                        Polyline(
+                          points: [
+                            ?startLatLng,
+                            vehicleLatLng,
+                            ?customerLatLng,
+                            ?disposalLatLng,
+                          ],
+                          color: Colors.teal.shade700,
+                          strokeWidth: 4,
+                        ),
                       ],
-                      color: Colors.teal.shade700,
-                      strokeWidth: 4,
+                    ),
+                    MarkerLayer(
+                      markers: [
+                        if (startLatLng != null)
+                          Marker(
+                            point: startLatLng,
+                            width: 32,
+                            height: 32,
+                            child: const Icon(
+                              Icons.play_circle_fill,
+                              color: Colors.teal,
+                              size: 26,
+                            ),
+                          ),
+                        Marker(
+                          point: vehicleLatLng,
+                          width: 44,
+                          height: 44,
+                          child: const Icon(
+                            Icons.local_shipping,
+                            color: Colors.blue,
+                            size: 34,
+                          ),
+                        ),
+                        if (customerLatLng != null)
+                          Marker(
+                            point: customerLatLng,
+                            width: 40,
+                            height: 40,
+                            child: const Icon(
+                              Icons.location_on,
+                              color: Colors.orange,
+                              size: 34,
+                            ),
+                          ),
+                        if (disposalLatLng != null)
+                          Marker(
+                            point: disposalLatLng,
+                            width: 40,
+                            height: 40,
+                            child: const Icon(
+                              Icons.flag,
+                              color: Colors.green,
+                              size: 32,
+                            ),
+                          ),
+                      ],
                     ),
                   ],
                 ),
-                MarkerLayer(
-                  markers: [
-                    Marker(
-                      point: vehicleLatLng,
-                      width: 40,
-                      height: 40,
-                      child: const Icon(
-                        Icons.local_shipping,
-                        color: Colors.blue,
-                        size: 32,
-                      ),
+                Positioned(
+                  top: 8,
+                  right: 8,
+                  child: FilledButton.tonalIcon(
+                    style: FilledButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
                     ),
-                    if (customerLatLng != null)
-                      Marker(
-                        point: customerLatLng,
-                        width: 40,
-                        height: 40,
-                        child: const Icon(
-                          Icons.location_on,
-                          color: Colors.orange,
-                          size: 34,
-                        ),
-                      ),
-                    if (disposalLatLng != null)
-                      Marker(
-                        point: disposalLatLng,
-                        width: 40,
-                        height: 40,
-                        child: const Icon(
-                          Icons.flag,
-                          color: Colors.green,
-                          size: 32,
-                        ),
-                      ),
-                  ],
+                    onPressed: store.isBusy
+                        ? null
+                        : () async {
+                            final pt = await store.captureSingleGpsFix();
+                            if (pt != null && mounted && _mapReady) {
+                              _mapController.move(
+                                LatLng(pt.latitude, pt.longitude),
+                                14.5,
+                              );
+                            }
+                          },
+                    icon: const Icon(Icons.my_location, size: 18),
+                    label: Text(s.updateLocation),
+                  ),
                 ),
               ],
             ),
           ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 6),
+        Text(
+          '🔵 ${s.currentLocation}  •  🟠 ${s.customerPlace}  •  🟢 ${s.releasePlace}',
+          style: TextStyle(fontSize: 11, color: Colors.grey.shade700),
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 8),
 
         // Quick Map Actions: Google Maps + GPS Update + Report Problem
         Row(
@@ -368,6 +437,13 @@ class _NavigationPageState extends State<NavigationPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              KeyValueRow(
+                label: s.currentLocation,
+                value: gps == null
+                    ? '-'
+                    : '${gps.latitude.toStringAsFixed(5)}, ${gps.longitude.toStringAsFixed(5)} (${gps.isSimulated ? s.demoGpsLabel : s.liveGpsLabel})',
+                valueColor: gps?.isSimulated == false ? Colors.green.shade800 : null,
+              ),
               if (trip.startLat != null && trip.startLng != null)
                 KeyValueRow(
                   label: s.startedFrom,

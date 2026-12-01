@@ -76,6 +76,10 @@ class AppStrings {
   // Page 2: Map & Guided Workflow
   String get routeMap => t('Route Map', 'வழி வரைபடம்');
   String get openGoogleMaps => t('Google Maps', 'கூகுள் மேப்');
+  String get currentLocation => t('Current Location', 'தற்போதைய இடம்');
+  String get updateLocation => t('Update My GPS', 'இருப்பிடம் புதுப்பி');
+  String get liveGpsLabel => t('Live GPS', 'நேரடி ஜி.பி.எஸ்');
+  String get demoGpsLabel => t('Demo GPS', 'டெமோ ஜி.பி.எஸ்');
   String get startedFrom => t('Started At', 'தொடங்கிய இடம்');
   String get workDoneButton => t('Dropped / Work Done', 'எடுத்தாச்சு / வேலை முடிந்தது');
   String get reachClientFirst => t(

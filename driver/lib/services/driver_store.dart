@@ -272,6 +272,7 @@ class DriverStore extends ChangeNotifier {
       _isSignedIn = true;
       _statusMessage = 'Signed in (${vehicle?.registrationNumber ?? vehicleNumber}).';
       _errorMessage = null;
+      unawaited(_tryInitialGpsFix());
       return true;
     } catch (e) {
       _errorMessage = e.toString().replaceFirst('Bad state: ', '');
@@ -333,9 +334,11 @@ class DriverStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Starts a scheduled work trip, records start GPS coordinates, and turns on
-  /// live GPS tracking.
+  /// Starts a scheduled work trip, records start GPS coordinates, opens the
+  /// map immediately, and upgrades start coordinates if a fresh live GPS fix
+  /// arrives right after.
   Future<bool> startWorkTrip(TripModel trip) async {
+    final hadLiveFix = _currentGps != null && !_currentGps!.isSimulated;
     final startLat = _currentGps?.latitude ?? _vehicle?.lastKnownLat;
     final startLng = _currentGps?.longitude ?? _vehicle?.lastKnownLng;
     final tripWithStart = trip.copyWith(
@@ -346,15 +349,64 @@ class DriverStore extends ChangeNotifier {
     final ok = await transitionTrip(tripWithStart, TripStatus.started);
     if (!ok) return false;
     _lastMlVerification = null;
-    unawaited(_startTrackingSafely());
+    unawaited(
+      _refreshStartAndTrack(tripWithStart.id, upgradeStartCoords: !hadLiveFix),
+    );
     return true;
   }
 
+  Future<void> _refreshStartAndTrack(
+    String tripId, {
+    required bool upgradeStartCoords,
+  }) async {
+    await _tryInitialGpsFix(timeout: const Duration(seconds: 5));
+    if (upgradeStartCoords &&
+        _currentGps != null &&
+        !_currentGps!.isSimulated) {
+      final idx = _trips.indexWhere((t) => t.id == tripId);
+      if (idx >= 0) {
+        final updated = _trips[idx].copyWith(
+          startLat: _currentGps!.latitude,
+          startLng: _currentGps!.longitude,
+        );
+        _trips = _trips.map((t) => t.id == tripId ? updated : t).toList();
+        await _persistTripAndVehicle(updated, null);
+        notifyListeners();
+      }
+    }
+    await _startTrackingSafely();
+  }
+
+  Future<void> _tryInitialGpsFix({
+    Duration timeout = const Duration(seconds: 6),
+  }) async {
+    final drv = _driver;
+    final veh = _vehicle;
+    if (drv == null || veh == null) return;
+    final supportsLiveGps = kIsWeb ||
+        defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS;
+    if (!supportsLiveGps) return;
+
+    try {
+      final point = await _gpsService.captureCurrentPoint(
+        panchayatId: drv.panchayatId,
+        tripId: activeTrip?.id,
+        vehicleId: veh.id,
+        driverId: drv.id,
+        timeLimit: timeout,
+      );
+      await _recordGpsPoint(point, forceSync: true);
+    } catch (_) {
+      // Keep last known coordinates if permission denied or GPS unavailable.
+    }
+  }
+
   Future<void> _startTrackingSafely() async {
-    final useSim = kIsWeb ||
-        (defaultTargetPlatform != TargetPlatform.android &&
-            defaultTargetPlatform != TargetPlatform.iOS);
-    await startLiveTracking(simulated: useSim);
+    final supportsLiveGps = kIsWeb ||
+        defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS;
+    await startLiveTracking(simulated: !supportsLiveGps);
     if (!_isTrackingLive) {
       await startLiveTracking(simulated: true);
       _errorMessage = null;
