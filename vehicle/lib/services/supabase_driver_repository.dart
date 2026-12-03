@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/alert_model.dart';
@@ -254,5 +255,29 @@ class SupabaseDriverRepository implements DriverBackendRepository {
   @override
   Future<void> createAlert(AlertModel alert) async {
     await _client.from('alerts').insert(alert.toJson());
+  }
+
+  @override
+  VoidCallback? listenForChanges({
+    required String panchayatId,
+    required VoidCallback onChange,
+  }) {
+    final channel = _client.channel('driver-live-$panchayatId');
+    for (final table in const [
+      'trips',
+      'vehicles',
+      'drivers',
+      'disposal_locations',
+      'alerts',
+    ]) {
+      channel.onPostgresChanges(
+        event: PostgresChangeEvent.all,
+        schema: 'public',
+        table: table,
+        callback: (_) => onChange(),
+      );
+    }
+    channel.subscribe();
+    return () => _client.removeChannel(channel);
   }
 }

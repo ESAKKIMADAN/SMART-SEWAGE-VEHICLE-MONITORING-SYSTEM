@@ -191,7 +191,29 @@ class SupabaseAdminRepository implements AdminBackendRepository {
 
   @override
   Future<void> upsertDriver(DriverModel driver) async {
-    await _client.from('drivers').upsert(driver.toJson());
+    final payload = driver.toJson();
+    if (driver.authUserId == null || driver.authUserId!.isEmpty) {
+      payload.remove('auth_user_id');
+    }
+    await _client.from('drivers').upsert(payload);
+
+    final pin = (driver.loginPin ?? '').trim();
+    if (pin.length >= 4 && driver.email.trim().isNotEmpty) {
+      try {
+        await _client.rpc(
+          'provision_driver_account',
+          params: {
+            'p_driver_id': driver.id,
+            'p_panchayat_id': driver.panchayatId,
+            'p_email': driver.email.trim(),
+            'p_pin': pin,
+            'p_full_name': driver.name.trim(),
+          },
+        );
+      } catch (_) {
+        // Keep driver profile saved even if optional auth provisioning RPC is not installed yet
+      }
+    }
   }
 
   @override
@@ -249,11 +271,13 @@ class SupabaseAdminRepository implements AdminBackendRepository {
   void Function() listenForChanges(void Function() onChange) {
     final channel = _client.channel('panchayat-admin-live-$_panchayatId');
     for (final table in const [
+      'panchayats',
       'owners',
       'vehicles',
       'drivers',
       'disposal_locations',
       'trips',
+      'gps_logs',
       'alerts',
     ]) {
       channel.onPostgresChanges(

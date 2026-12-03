@@ -24,6 +24,7 @@ class WebGateController extends ChangeNotifier {
     SharedPreferences? prefs,
     String? initialUrl,
     String? initialAnonKey,
+    bool? useSupabase,
   })  : _prefs = prefs,
         _demoDirectory = sa_demo.DemoRepository(prefs: prefs) {
     final savedUrl = prefs?.getString(_prefUrl) ??
@@ -45,7 +46,9 @@ class WebGateController extends ChangeNotifier {
       admin_cfg.AdminBackendConfig.defaultSupabaseAnonKey,
       sa_cfg.AppConfig.supabaseAnonKey,
     ]);
-    _useSupabase = _supabaseUrl.isNotEmpty && _supabaseAnonKey.isNotEmpty;
+    _useSupabase = (useSupabase ?? true) &&
+        _supabaseUrl.isNotEmpty &&
+        _supabaseAnonKey.isNotEmpty;
   }
 
   static const String _prefUrl = 'ssvms_gate_supabase_url';

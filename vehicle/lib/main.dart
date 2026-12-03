@@ -18,7 +18,7 @@ Future<void> main() async {
   if (config.hasSupabaseCredentials) {
     await Supabase.initialize(
       url: config.supabaseUrl,
-      anonKey: config.supabaseAnonKey,
+      publishableKey: config.supabaseAnonKey,
     );
     repository = SupabaseDriverRepository(Supabase.instance.client);
   } else {

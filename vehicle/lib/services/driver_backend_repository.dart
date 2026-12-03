@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
+
 import '../models/alert_model.dart';
 import '../models/disposal_location_model.dart';
 import '../models/driver_model.dart';
@@ -63,4 +65,10 @@ abstract class DriverBackendRepository {
   });
 
   Future<void> createAlert(AlertModel alert);
+
+  VoidCallback? listenForChanges({
+    required String panchayatId,
+    required VoidCallback onChange,
+  }) =>
+      null;
 }

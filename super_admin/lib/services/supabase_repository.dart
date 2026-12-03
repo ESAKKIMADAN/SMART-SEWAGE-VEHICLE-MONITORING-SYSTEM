@@ -163,7 +163,15 @@ class SupabaseRepository implements SuperAdminRepository {
   @override
   void Function() listenForChanges(void Function() onChange) {
     final channel = _db.channel('super-admin-live');
-    for (final table in const ['panchayats', 'vehicles', 'alerts', 'trips', 'drivers']) {
+    for (final table in const [
+      'panchayats',
+      'app_profiles',
+      'vehicles',
+      'alerts',
+      'trips',
+      'drivers',
+      'disposal_locations',
+    ]) {
       channel.onPostgresChanges(
         event: PostgresChangeEvent.all,
         schema: 'public',

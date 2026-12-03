@@ -269,7 +269,7 @@ class PanchayatAdminStore extends ChangeNotifier {
         try {
           await Supabase.initialize(
             url: _config.supabaseUrl,
-            anonKey: _config.supabaseAnonKey,
+            publishableKey: _config.supabaseAnonKey,
           );
         } catch (_) {
           // Already initialized in this isolate
@@ -579,6 +579,15 @@ class PanchayatAdminStore extends ChangeNotifier {
     } else {
       final vIdx = _vehicles.indexWhere((v) => v.id == vehicleId);
       if (vIdx != -1) {
+        for (var i = 0; i < _drivers.length; i++) {
+          if (_drivers[i].id != driverId &&
+              _drivers[i].assignedVehicleId == vehicleId) {
+            final clearedOther =
+                _drivers[i].copyWith(clearAssignedVehicle: true);
+            _drivers[i] = clearedOther;
+            _runWrite(() => _repository.upsertDriver(clearedOther));
+          }
+        }
         final vehicle = _vehicles[vIdx];
         final driver = _drivers[dIdx];
         final updatedDrv = driver.copyWith(
@@ -600,6 +609,24 @@ class PanchayatAdminStore extends ChangeNotifier {
 
   void _syncDriverVehicleLink(DriverModel driver) {
     if (driver.assignedVehicleId == null) return;
+    for (var i = 0; i < _vehicles.length; i++) {
+      if (_vehicles[i].assignedDriverId == driver.id &&
+          _vehicles[i].id != driver.assignedVehicleId) {
+        final clearedOldVeh =
+            _vehicles[i].copyWith(clearAssignedDriver: true);
+        _vehicles[i] = clearedOldVeh;
+        _runWrite(() => _repository.upsertVehicle(clearedOldVeh));
+      }
+    }
+    for (var i = 0; i < _drivers.length; i++) {
+      if (_drivers[i].id != driver.id &&
+          _drivers[i].assignedVehicleId == driver.assignedVehicleId) {
+        final clearedOtherDrv =
+            _drivers[i].copyWith(clearAssignedVehicle: true);
+        _drivers[i] = clearedOtherDrv;
+        _runWrite(() => _repository.upsertDriver(clearedOtherDrv));
+      }
+    }
     final vIdx =
         _vehicles.indexWhere((v) => v.id == driver.assignedVehicleId);
     if (vIdx != -1) {
@@ -693,11 +720,21 @@ class PanchayatAdminStore extends ChangeNotifier {
       _trips[index] = updated;
       _runWrite(() => _repository.upsertTrip(updated));
       final vIdx = _vehicles.indexWhere((v) => v.id == updated.vehicleId);
-      if (vIdx != -1 && _vehicles[vIdx].status == VehicleStatus.assigned) {
-        final updatedVeh =
-            _vehicles[vIdx].copyWith(status: VehicleStatus.available);
-        _vehicles[vIdx] = updatedVeh;
-        _runWrite(() => _repository.upsertVehicle(updatedVeh));
+      if (vIdx != -1 &&
+          (_vehicles[vIdx].status == VehicleStatus.assigned ||
+              _vehicles[vIdx].status == VehicleStatus.onTrip)) {
+        final hasOtherOngoing = _trips.any(
+          (t) =>
+              t.id != updated.id &&
+              t.vehicleId == updated.vehicleId &&
+              t.status.isOngoing,
+        );
+        if (!hasOtherOngoing) {
+          final updatedVeh =
+              _vehicles[vIdx].copyWith(status: VehicleStatus.available);
+          _vehicles[vIdx] = updatedVeh;
+          _runWrite(() => _repository.upsertVehicle(updatedVeh));
+        }
       }
       notifyListeners();
     }
@@ -726,8 +763,27 @@ class PanchayatAdminStore extends ChangeNotifier {
             : current.progressPercent,
       );
       _trips[index] = updated;
-      notifyListeners();
       _runWrite(() => _repository.upsertTrip(updated));
+      if (status == DisposalVerificationStatus.approved) {
+        final vIdx = _vehicles.indexWhere((v) => v.id == updated.vehicleId);
+        if (vIdx != -1 &&
+            (_vehicles[vIdx].status == VehicleStatus.assigned ||
+                _vehicles[vIdx].status == VehicleStatus.onTrip)) {
+          final hasOtherOngoing = _trips.any(
+            (t) =>
+                t.id != updated.id &&
+                t.vehicleId == updated.vehicleId &&
+                t.status.isOngoing,
+          );
+          if (!hasOtherOngoing) {
+            final updatedVeh =
+                _vehicles[vIdx].copyWith(status: VehicleStatus.available);
+            _vehicles[vIdx] = updatedVeh;
+            _runWrite(() => _repository.upsertVehicle(updatedVeh));
+          }
+        }
+      }
+      notifyListeners();
     }
   }
 

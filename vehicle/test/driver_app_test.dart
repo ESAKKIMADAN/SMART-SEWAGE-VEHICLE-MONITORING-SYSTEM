@@ -100,6 +100,13 @@ class _FlakyWrapperRepository implements DriverBackendRepository {
       fileName: fileName,
     );
   }
+
+  @override
+  VoidCallback? listenForChanges({
+    required String panchayatId,
+    required VoidCallback onChange,
+  }) =>
+      null;
 }
 
 void main() {

@@ -132,7 +132,7 @@ create policy "Super admin read disposal photos"
 do $$
 declare t text;
 begin
-  foreach t in array array['panchayats','owners','vehicles','drivers','disposal_locations','trips','alerts','gps_logs']
+  foreach t in array array['panchayats','app_profiles','owners','vehicles','drivers','disposal_locations','trips','alerts','gps_logs']
   loop
     begin
       execute format('alter publication supabase_realtime add table public.%I', t);
@@ -193,6 +193,7 @@ begin
     v_uid := gen_random_uuid();
     insert into auth.users (
       instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+      confirmation_token, recovery_token, email_change_token_new, email_change,
       raw_app_meta_data, raw_user_meta_data, created_at, updated_at
     ) values (
       '00000000-0000-0000-0000-000000000000',
@@ -202,6 +203,7 @@ begin
       v_email,
       extensions.crypt(p_password, extensions.gen_salt('bf')),
       now(),
+      '', '', '', '',
       '{"provider":"email","providers":["email"]}'::jsonb,
       jsonb_build_object('role', 'panchayat_admin', 'panchayat_id', p_panchayat_id, 'login_id', v_login),
       now(),
@@ -246,6 +248,88 @@ end;
 $$;
 
 grant execute on function public.provision_panchayat_admin(text, text, text, text, text) to authenticated;
+
+-- Provision/sync a Driver login in auth.users and link drivers.auth_user_id so Driver APK RLS works.
+create or replace function public.provision_driver_account(
+  p_driver_id text,
+  p_panchayat_id text,
+  p_email text,
+  p_pin text,
+  p_full_name text default ''
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = public, auth, extensions
+as $$
+declare
+  v_uid uuid;
+  v_email text := lower(trim(p_email));
+  v_pin text := trim(coalesce(p_pin, ''));
+begin
+  if not (public.is_super_admin() or public.admin_panchayat_id() = p_panchayat_id) then
+    raise exception 'Only Super Admin or the Panchayat Admin can provision driver accounts.';
+  end if;
+
+  if v_email = '' then
+    raise exception 'Driver email is required.';
+  end if;
+
+  select u.id into v_uid from auth.users u where lower(u.email) = v_email limit 1;
+
+  if v_uid is null then
+    if char_length(v_pin) < 4 then
+      raise exception 'Driver login PIN must be at least 4 characters.';
+    end if;
+
+    v_uid := gen_random_uuid();
+    insert into auth.users (
+      instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+      confirmation_token, recovery_token, email_change_token_new, email_change,
+      raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+    ) values (
+      '00000000-0000-0000-0000-000000000000',
+      v_uid,
+      'authenticated',
+      'authenticated',
+      v_email,
+      extensions.crypt(v_pin, extensions.gen_salt('bf')),
+      now(),
+      '', '', '', '',
+      '{"provider":"email","providers":["email"]}'::jsonb,
+      jsonb_build_object('role', 'driver', 'panchayat_id', p_panchayat_id, 'driver_id', p_driver_id, 'full_name', trim(p_full_name)),
+      now(),
+      now()
+    );
+
+    insert into auth.identities (
+      id, user_id, identity_data, provider, provider_id, created_at, updated_at
+    ) values (
+      gen_random_uuid(),
+      v_uid,
+      jsonb_build_object('sub', v_uid::text, 'email', v_email),
+      'email',
+      v_uid::text,
+      now(),
+      now()
+    );
+  elsif v_pin <> '' then
+    update auth.users
+      set encrypted_password = extensions.crypt(v_pin, extensions.gen_salt('bf')),
+          updated_at = now()
+    where id = v_uid;
+  end if;
+
+  update public.drivers
+    set auth_user_id = v_uid,
+        login_pin = case when v_pin <> '' then v_pin else login_pin end
+  where id = p_driver_id;
+
+  return v_uid;
+end;
+$$;
+
+grant execute on function public.provision_driver_account(text, text, text, text, text) to authenticated;
 
 -- 10. Create ONLY ONE Super Admin in Supabase > Authentication > Users, then run once:
 -- insert into public.app_profiles (auth_user_id, role, login_id, email, full_name)

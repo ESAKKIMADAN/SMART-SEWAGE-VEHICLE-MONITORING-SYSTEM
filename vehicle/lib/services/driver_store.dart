@@ -82,6 +82,10 @@ class DriverStore extends ChangeNotifier {
   DateTime? _lastBackendGpsSyncAt;
   bool _stoppageWarningActive = false;
   MlVerificationResult? _lastMlVerification;
+  Timer? _realtimeTimer;
+  Timer? _realtimeDebounce;
+  VoidCallback? _stopListening;
+  bool _disposed = false;
 
   // Getters
   AppLanguage get language => _language;
@@ -238,7 +242,7 @@ class DriverStore extends ChangeNotifier {
         try {
           await Supabase.initialize(
             url: _config.supabaseUrl,
-            anonKey: _config.supabaseAnonKey,
+            publishableKey: _config.supabaseAnonKey,
           );
         } catch (_) {
           // Supabase throws if already initialized; reuse active instance.
@@ -270,6 +274,7 @@ class DriverStore extends ChangeNotifier {
       );
       await _loadBundle(driverId: driverId);
       _isSignedIn = true;
+      _startRealtime();
       _statusMessage = 'Signed in (${vehicle?.registrationNumber ?? vehicleNumber}).';
       _errorMessage = null;
       unawaited(_tryInitialGpsFix());
@@ -306,6 +311,7 @@ class DriverStore extends ChangeNotifier {
       );
       await _loadBundle(driverId: driverId);
       _isSignedIn = true;
+      _startRealtime();
       _statusMessage = 'Signed in via ${_repository.backendLabel}.';
       _errorMessage = null;
       return true;
@@ -318,6 +324,7 @@ class DriverStore extends ChangeNotifier {
   }
 
   Future<void> signOut() async {
+    _stopRealtime();
     await stopLiveTracking();
     await _repository.signOut();
     _isSignedIn = false;
@@ -561,7 +568,10 @@ class DriverStore extends ChangeNotifier {
       nextVehicleStatus = VehicleStatus.onTrip;
     } else if (targetStatus == TripStatus.completed ||
         targetStatus == TripStatus.cancelled) {
-      nextVehicleStatus = VehicleStatus.assigned;
+      final hasOtherOngoing =
+          _trips.any((t) => t.id != updated.id && t.status.isOngoing);
+      nextVehicleStatus =
+          hasOtherOngoing ? VehicleStatus.assigned : VehicleStatus.available;
     }
     if (_vehicle != null && nextVehicleStatus != null) {
       _vehicle = _vehicle!.copyWith(status: nextVehicleStatus);
@@ -1063,8 +1073,51 @@ class DriverStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  void _startRealtime() {
+    _stopRealtime();
+    final panchayatId = _driver?.panchayatId;
+    if (!_repository.isRemote || panchayatId == null || panchayatId.isEmpty) {
+      return;
+    }
+    _realtimeTimer = Timer.periodic(
+      const Duration(seconds: 30),
+      (_) => unawaited(_silentRefresh()),
+    );
+    _stopListening = _repository.listenForChanges(
+      panchayatId: panchayatId,
+      onChange: () {
+        _realtimeDebounce ??= Timer(const Duration(seconds: 2), () {
+          _realtimeDebounce = null;
+          unawaited(_silentRefresh());
+        });
+      },
+    );
+  }
+
+  void _stopRealtime() {
+    _realtimeTimer?.cancel();
+    _realtimeDebounce?.cancel();
+    _realtimeDebounce = null;
+    _stopListening?.call();
+    _realtimeTimer = null;
+    _stopListening = null;
+  }
+
+  Future<void> _silentRefresh() async {
+    if (!_isSignedIn || _disposed) return;
+    try {
+      await syncPendingQueue(silent: true);
+      await _loadBundle(driverId: _driver?.id);
+      if (!_disposed) notifyListeners();
+    } catch (_) {
+      // Keep last known driver state on background poll failure.
+    }
+  }
+
   @override
   void dispose() {
+    _disposed = true;
+    _stopRealtime();
     _gpsService.stopTracking();
     super.dispose();
   }

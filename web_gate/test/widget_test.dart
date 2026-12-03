@@ -18,7 +18,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
 
     final prefs = await SharedPreferences.getInstance();
-    final controller = WebGateController(prefs: prefs);
+    final controller = WebGateController(prefs: prefs, useSupabase: false);
 
     await tester.pumpWidget(WebGateApp(controller: controller));
 

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/alert_model.dart';
@@ -25,6 +26,13 @@ class LocalDriverRepository implements DriverBackendRepository {
 
   @override
   bool get isRemote => false;
+
+  @override
+  VoidCallback? listenForChanges({
+    required String panchayatId,
+    required VoidCallback onChange,
+  }) =>
+      null;
 
   Map<String, dynamic> _readOrSeed() {
     final raw = _prefs.getString(_storageKey);
