@@ -97,9 +97,19 @@ class AppStrings {
   String get reachedPlaceButton =>
       t('Reached Release Place', 'இறக்கும் இடம் வந்தது');
   String get takePictureButton =>
-      t('Take Live Picture', 'நேரடி புகைப்படம் எடு');
+      t('Scan Vehicle & Plate', 'வாகனம் & நம்பர் பிளேட் ஸ்கேன்');
   String get verifyAndUpload =>
-      t('Verify Vehicle & Photo', 'வாகனம் & புகைப்படம் சரிபார்');
+      t('Live Scanner Active', 'நேரடி ஸ்கேனர் செயல்பாட்டில்');
+  String get scannerTitle =>
+      t('Live Vehicle & Plate Scanner', 'நேரடி வாகனம் & பிளேட் ஸ்கேனர்');
+  String get scannerSubtitle => t(
+        'Point rear camera at the vehicle & number plate. Auto-advances when matched (no uploads).',
+        'பின்புற கேமராவை வாகனம் மற்றும் நம்பர் பிளேட்டை நோக்கிப் பிடிக்கவும். பொருந்தியதும் தானாக அடுத்த நிலைக்கு செல்லும்.',
+      );
+  String get antiSpoofActive => t(
+        'Anti-Spoof Active: Mobile screens & paper photos blocked',
+        'போலி தடுப்பு: மொபைல் திரை & காகித புகைப்படம் அனுமதிக்கப்படாது',
+      );
   String get finishButton => t('Finish', 'முடி');
   String get distance => t('Distance', 'தூரம்');
   String get insidePlace =>

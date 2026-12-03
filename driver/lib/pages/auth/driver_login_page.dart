@@ -1,13 +1,10 @@
-import 'dart:convert';
-
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../../services/driver_store.dart';
 import '../../widgets/common_widgets.dart';
+import '../scanner/live_vehicle_scanner_page.dart';
 
-/// Driver login using Number Plate Scan (username) + PIN (password).
+/// Driver login using Live Number Plate Scanner (username) + PIN (password).
 class DriverLoginPage extends StatefulWidget {
   const DriverLoginPage({super.key, required this.store});
 
@@ -18,14 +15,15 @@ class DriverLoginPage extends StatefulWidget {
 }
 
 class _DriverLoginPageState extends State<DriverLoginPage> {
-  final ImagePicker _picker = ImagePicker();
-  final _plateController = TextEditingController(text: 'TN-19-SV-1042');
-  final _pinController = TextEditingController(text: '1234');
+  final _plateController = TextEditingController();
+  final _pinController = TextEditingController();
+  final _pinFocusNode = FocusNode();
   late final TextEditingController _urlController;
   late final TextEditingController _anonKeyController;
   bool _useSupabase = false;
   bool _showServerSettings = false;
   bool _scanningPlate = false;
+  bool _obscurePin = true;
 
   @override
   void initState() {
@@ -43,6 +41,7 @@ class _DriverLoginPageState extends State<DriverLoginPage> {
   void dispose() {
     _plateController.dispose();
     _pinController.dispose();
+    _pinFocusNode.dispose();
     _urlController.dispose();
     _anonKeyController.dispose();
     super.dispose();
@@ -51,50 +50,27 @@ class _DriverLoginPageState extends State<DriverLoginPage> {
   Future<void> _scanNumberPlate() async {
     setState(() => _scanningPlate = true);
     try {
-      Uint8List bytes;
-      if (kIsWeb) {
-        // Web demo fallback simulates scanning the vehicle plate via OCR text.
-        bytes = Uint8List.fromList(utf8.encode('TN-19-SV-1042'));
-      } else {
-        final photo = await _picker.pickImage(
-          source: ImageSource.camera,
-          preferredCameraDevice: CameraDevice.rear,
-          imageQuality: 80,
-          maxWidth: 1600,
-        );
-        if (photo == null) return;
-        bytes = await photo.readAsBytes();
-      }
-
-      final detected = await widget.store.scanPlateFromImage(
-        bytes,
-        fallbackText: kIsWeb ? 'TN-19-SV-1042' : null,
-      );
-
-      if (!mounted) return;
-      if (detected != null) {
-        _plateController.text = detected;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${widget.store.strings.plateScanned}: $detected')),
-        );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              widget.store.strings.t(
-                'Plate not clear. Please type vehicle number or scan again.',
-                'நம்பர் பிளேட் தெளிவில்லை. மீண்டும் ஸ்கேன் செய்யவும் அல்லது தட்டச்சு செய்யவும்.',
-              ),
-            ),
+      final result = await Navigator.of(context).push<LiveScanOutput>(
+        MaterialPageRoute(
+          builder: (_) => LiveVehicleScannerPage(
+            mode: ScannerMode.plateLogin,
+            strings: widget.store.strings,
+            allowDemoFallback: !widget.store.repository.isRemote,
           ),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('$e')),
-        );
-      }
+        ),
+      );
+      if (!mounted || result == null) return;
+      setState(() {
+        _plateController.text = result.detectedPlate;
+      });
+      _pinFocusNode.requestFocus();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${widget.store.strings.plateScanned}: ${result.detectedPlate}',
+          ),
+        ),
+      );
     } finally {
       if (mounted) setState(() => _scanningPlate = false);
     }
@@ -122,20 +98,44 @@ class _DriverLoginPageState extends State<DriverLoginPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(s.appShortTitle),
+        title: Row(
+          children: [
+            Image.asset(
+              'assets/images/tn_logo.png',
+              height: 28,
+              width: 28,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                s.appShortTitle,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
         actions: [
           LanguageToggleButton(store: store),
         ],
       ),
       body: Column(
         children: [
-          GovernmentBanner(strings: s),
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  Center(
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: Image.asset(
+                        'assets/images/tn_logo.png',
+                        height: 76,
+                        width: 76,
+                      ),
+                    ),
+                  ),
                   SectionCard(
                     title: s.driverSignIn,
                     child: Column(
@@ -155,6 +155,7 @@ class _DriverLoginPageState extends State<DriverLoginPage> {
                           textCapitalization: TextCapitalization.characters,
                           decoration: InputDecoration(
                             labelText: s.plateNumberLabel,
+                            hintText: 'TN-19-SV-1042',
                             prefixIcon: const Icon(Icons.directions_car),
                             border: const OutlineInputBorder(),
                           ),
@@ -162,18 +163,94 @@ class _DriverLoginPageState extends State<DriverLoginPage> {
                         const SizedBox(height: 12),
                         TextField(
                           controller: _pinController,
-                          obscureText: true,
+                          focusNode: _pinFocusNode,
+                          obscureText: _obscurePin,
                           keyboardType: TextInputType.number,
+                          textInputAction: TextInputAction.done,
+                          onSubmitted: (_) {
+                            if (!store.isBusy) _submitLogin();
+                          },
                           decoration: InputDecoration(
                             labelText: s.pinLabel,
+                            hintText: '1234',
                             prefixIcon: const Icon(Icons.pin),
+                            suffixIcon: IconButton(
+                              tooltip: _obscurePin ? 'Show PIN' : 'Hide PIN',
+                              onPressed: () =>
+                                  setState(() => _obscurePin = !_obscurePin),
+                              icon: Icon(
+                                _obscurePin
+                                    ? Icons.visibility_outlined
+                                    : Icons.visibility_off_outlined,
+                              ),
+                            ),
                             border: const OutlineInputBorder(),
                           ),
                         ),
+                        if (!store.repository.isRemote) ...[
+                          const SizedBox(height: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFE8F5EC),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: const Color(0xFFCDE7D5),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                const Expanded(
+                                  child: Text(
+                                    'Demo: TN-19-SV-1042  •  PIN: 1234',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFF111827),
+                                    ),
+                                  ),
+                                ),
+                                TextButton(
+                                  style: TextButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 4,
+                                    ),
+                                    minimumSize: Size.zero,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                  onPressed: () {
+                                    store.clearMessages();
+                                    setState(() {
+                                      if (_plateController.text.trim().isEmpty) {
+                                        _plateController.text = 'TN-19-SV-1042';
+                                      }
+                                      _pinController.text = '1234';
+                                    });
+                                  },
+                                  child: Text(
+                                    s.t('Fill PIN', 'பின் நிரப்பு'),
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      color: Color(0xFF0B6E31),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: 16),
                         SizedBox(
                           height: 48,
                           child: FilledButton(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: const Color(0xFF0B6E31),
+                            ),
                             onPressed: store.isBusy ? null : _submitLogin,
                             child: store.isBusy
                                 ? const SizedBox(

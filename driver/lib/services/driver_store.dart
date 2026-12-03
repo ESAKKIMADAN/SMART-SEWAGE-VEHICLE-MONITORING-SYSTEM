@@ -360,6 +360,7 @@ class DriverStore extends ChangeNotifier {
     required bool upgradeStartCoords,
   }) async {
     await _tryInitialGpsFix(timeout: const Duration(seconds: 5));
+    if (_useSimulation) return;
     if (upgradeStartCoords &&
         _currentGps != null &&
         !_currentGps!.isSimulated) {
@@ -374,12 +375,14 @@ class DriverStore extends ChangeNotifier {
         notifyListeners();
       }
     }
+    if (_useSimulation) return;
     await _startTrackingSafely();
   }
 
   Future<void> _tryInitialGpsFix({
     Duration timeout = const Duration(seconds: 6),
   }) async {
+    if (_useSimulation) return;
     final drv = _driver;
     final veh = _vehicle;
     if (drv == null || veh == null) return;
@@ -396,6 +399,7 @@ class DriverStore extends ChangeNotifier {
         driverId: drv.id,
         timeLimit: timeout,
       );
+      if (_useSimulation) return;
       await _recordGpsPoint(point, forceSync: true);
     } catch (_) {
       // Keep last known coordinates if permission denied or GPS unavailable.
@@ -472,7 +476,12 @@ class DriverStore extends ChangeNotifier {
       notifyListeners();
       return false;
     }
-    return transitionTrip(trip, TripStatus.completed);
+    final ok = await transitionTrip(trip, TripStatus.completed);
+    if (ok) {
+      _lastMlVerification = null;
+      notifyListeners();
+    }
+    return ok;
   }
 
   Future<void> refreshData() async {
@@ -581,6 +590,7 @@ class DriverStore extends ChangeNotifier {
       return null;
     }
 
+    _useSimulation = false;
     try {
       final point = await _gpsService.captureCurrentPoint(
         panchayatId: drv.panchayatId,
@@ -589,6 +599,9 @@ class DriverStore extends ChangeNotifier {
         driverId: drv.id,
       );
       await _recordGpsPoint(point, forceSync: true);
+      if (activeTrip?.status.isTrackingRequired ?? false) {
+        await _startTrackingSafely();
+      }
       _errorMessage = null;
       _statusMessage = 'GPS fix captured (${point.latitude.toStringAsFixed(5)}, ${point.longitude.toStringAsFixed(5)}).';
       notifyListeners();
@@ -613,8 +626,9 @@ class DriverStore extends ChangeNotifier {
     _stoppageWarningActive = false;
 
     if (simulated) {
+      await _gpsService.stopTracking();
       _isTrackingLive = true;
-      _statusMessage = 'Simulated GPS tracking active.';
+      _statusMessage = 'Simulated Demo GPS active (live GPS paused).';
       _errorMessage = null;
       notifyListeners();
       return;
@@ -650,7 +664,8 @@ class DriverStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Injects a simulated GPS update (used for testing geofence & stoppage logic).
+  /// Injects a simulated GPS update (used for Demo / geofence testing) and stops
+  /// live hardware GPS stream so real GPS does not overwrite simulated position.
   Future<void> emitSimulatedPoint({
     required double latitude,
     required double longitude,
@@ -660,6 +675,10 @@ class DriverStore extends ChangeNotifier {
     final drv = _driver;
     final veh = _vehicle;
     if (drv == null || veh == null) return;
+
+    if (!_useSimulation) {
+      await startLiveTracking(simulated: true);
+    }
 
     final point = GpsPointModel(
       panchayatId: drv.panchayatId,
@@ -682,6 +701,7 @@ class DriverStore extends ChangeNotifier {
     GpsPointModel point, {
     bool forceSync = false,
   }) async {
+    if (_useSimulation && !point.isSimulated) return;
     _currentGps = point;
     _recentGpsTrail.insert(0, point);
     if (_recentGpsTrail.length > 50) {
@@ -747,8 +767,88 @@ class DriverStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Uploads a disposal verification photo with GPS coordinates & timestamp.
-  /// Checks geofence compliance and flags unauthorized disposal if outside radius.
+  /// Records live camera ML + OCR + anti-spoof verification directly without
+  /// uploading or selecting any picture file.
+  Future<bool> completeLiveScannerVerification({
+    required TripModel trip,
+    required MlVerificationResult mlResult,
+  }) async {
+    final gps = _currentGps;
+    if (gps == null) {
+      _errorMessage =
+          'No GPS fix available. Capture GPS location before verifying vehicle.';
+      notifyListeners();
+      return false;
+    }
+
+    final disposal = _disposalLocations[trip.disposalLocationId];
+    bool outsideGeofence = false;
+    double? distanceMeters;
+    if (disposal != null) {
+      distanceMeters = GeoUtils.distanceMeters(
+        latitudeA: gps.latitude,
+        longitudeA: gps.longitude,
+        latitudeB: disposal.latitude,
+        longitudeB: disposal.longitude,
+      );
+      outsideGeofence = distanceMeters > disposal.geofenceRadiusMeters;
+      if (outsideGeofence) {
+        _errorMessage =
+            'Outside ${disposal.name} geofence (${GeoUtils.formatDistance(distanceMeters)} away, limit ${disposal.geofenceRadiusMeters.round()} m). Move inside authorized site first.';
+        notifyListeners();
+        return false;
+      }
+    }
+
+    _lastMlVerification = mlResult;
+    if (!mlResult.isFullyVerified) {
+      _errorMessage = mlResult.summary;
+      notifyListeners();
+      return false;
+    }
+
+    _setBusy(true);
+    try {
+      final now = DateTime.now();
+      final matchedPlate =
+          mlResult.detectedPlate ?? _vehicle?.registrationNumber ?? trip.vehicleNumber;
+      final auditRef = 'live-scanner://$matchedPlate/${now.millisecondsSinceEpoch}';
+
+      var updated = trip.copyWith(
+        samplePhotoTitle: 'LIVE-SCANNER-$matchedPlate',
+        disposalPhotoUrl: auditRef,
+        photoTimestamp: now,
+        photoLat: gps.latitude,
+        photoLng: gps.longitude,
+        mlVerified: true,
+        mlLabels: mlResult.detectedLabels.join(', '),
+        mlConfidence: mlResult.confidence,
+        verificationStatus: DisposalVerificationStatus.approved,
+        verificationRemarks: mlResult.summary,
+      );
+
+      if (updated.status == TripStatus.inTransit) {
+        updated = TripStateMachine.applyTransition(
+          updated,
+          TripStatus.disposalPending,
+          now: now,
+        );
+      }
+
+      _trips = _trips.map((t) => t.id == updated.id ? updated : t).toList();
+      await _persistTripAndVehicle(updated, null);
+
+      _errorMessage = null;
+      _statusMessage =
+          'Live scanner verified vehicle & plate $matchedPlate. Ready to finish.';
+      return true;
+    } finally {
+      _setBusy(false);
+    }
+  }
+
+  /// Uploads a disposal verification frame with GPS coordinates & timestamp.
+  /// Strictly requires ML vehicle + matching number plate + anti-spoof liveness.
   Future<bool> uploadDisposalPhoto({
     required TripModel trip,
     required Uint8List imageBytes,
@@ -758,7 +858,7 @@ class DriverStore extends ChangeNotifier {
     final gps = _currentGps;
     if (gps == null) {
       _errorMessage =
-          'No GPS fix available. Capture GPS location before uploading disposal photo.';
+          'No GPS fix available. Capture GPS location before verifying disposal.';
       notifyListeners();
       return false;
     }
@@ -795,7 +895,9 @@ class DriverStore extends ChangeNotifier {
       );
       _lastMlVerification = mlResult;
 
-      if (!mlResult.vehicleRecognized) {
+      if (!mlResult.livenessPassed ||
+          !mlResult.vehicleRecognized ||
+          !mlResult.plateMatched) {
         _errorMessage = mlResult.summary;
         return false;
       }
@@ -814,7 +916,7 @@ class DriverStore extends ChangeNotifier {
       }
 
       final remarks = outsideGeofence && distanceMeters != null
-          ? 'Uploaded ${GeoUtils.formatDistance(distanceMeters)} outside geofence (flagged). ${mlResult.summary}'
+          ? 'Verified ${GeoUtils.formatDistance(distanceMeters)} outside geofence (flagged). ${mlResult.summary}'
           : mlResult.summary;
 
       var updated = trip.copyWith(
@@ -847,12 +949,12 @@ class DriverStore extends ChangeNotifier {
           type: AlertType.unauthorisedDisposal,
           severity: AlertSeverity.critical,
           message:
-              'Disposal photo for ${trip.tripCode} uploaded ${GeoUtils.formatDistance(distanceMeters)} outside authorized site ${disposal?.name ?? trip.disposalLocationName}.',
+              'Disposal verification for ${trip.tripCode} occurred ${GeoUtils.formatDistance(distanceMeters)} outside authorized site ${disposal?.name ?? trip.disposalLocationName}.',
         );
       }
 
       _errorMessage = null;
-      _statusMessage = 'Disposal photo uploaded with GPS & timestamp.';
+      _statusMessage = 'Vehicle & number plate verified with GPS & timestamp.';
       return true;
     } finally {
       _setBusy(false);

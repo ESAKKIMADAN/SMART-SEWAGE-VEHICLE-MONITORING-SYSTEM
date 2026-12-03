@@ -1,6 +1,6 @@
 import 'dart:typed_data';
-import 'dart:ui' show Size;
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sewage_driver_app/app.dart';
@@ -15,6 +15,7 @@ import 'package:sewage_driver_app/models/vehicle_model.dart';
 import 'package:sewage_driver_app/services/driver_backend_repository.dart';
 import 'package:sewage_driver_app/services/driver_store.dart';
 import 'package:sewage_driver_app/services/local_driver_repository.dart';
+import 'package:sewage_driver_app/services/ml_platform_stub.dart';
 import 'package:sewage_driver_app/services/offline_sync_service.dart';
 import 'package:sewage_driver_app/services/vehicle_ml_service.dart';
 
@@ -116,6 +117,10 @@ void main() {
         VehicleMlService.extractPlateFromText('tn19sv1042'),
         'TN-19-SV-1042',
       );
+      expect(
+        VehicleMlService.extractPlateFromText('IND\nT N 19\n5V 1O42'),
+        'TN-19-SV-1042',
+      );
 
       final mlOk = await VehicleMlService.verifyDisposalPhoto(
         imageBytes: Uint8List.fromList(List.filled(24, 7)),
@@ -124,8 +129,59 @@ void main() {
         disposalSiteName: 'Chengalpattu FSTP & STP Plant',
       );
       expect(mlOk.vehicleRecognized, isTrue);
+      expect(mlOk.plateMatched, isTrue);
+      expect(mlOk.livenessPassed, isTrue);
       expect(mlOk.atDisposalLocation, isTrue);
       expect(mlOk.isFullyVerified, isTrue);
+
+      // Wrong number plate must fail verification even if vehicle is a garbage truck.
+      final wrongPlate = VehicleMlService.evaluateAnalysis(
+        analysis: const RawMlAnalysis(
+          recognizedText: 'TN-01-XX-9999',
+          labels: ['garbage truck (84%)'],
+          topConfidence: 0.84,
+          ranRealModel: true,
+          livenessPassed: true,
+        ),
+        expectedVehicleNumber: 'TN-19-SV-1042',
+        isInsideDisposalGeofence: true,
+        disposalSiteName: 'Chengalpattu FSTP & STP Plant',
+      );
+      expect(wrongPlate.vehicleRecognized, isTrue);
+      expect(wrongPlate.plateMatched, isFalse);
+      expect(wrongPlate.isFullyVerified, isFalse);
+
+      // Showing a mobile phone screen or printed paper photo with the exact plate must fail anti-spoofing!
+      final phoneSpoof = VehicleMlService.evaluateAnalysis(
+        analysis: const RawMlAnalysis(
+          recognizedText: 'TN-19-SV-1042',
+          labels: ['cellular telephone (72%)', 'garbage truck (31%)'],
+          topConfidence: 0.72,
+          ranRealModel: true,
+          livenessPassed: true,
+        ),
+        expectedVehicleNumber: 'TN-19-SV-1042',
+        isInsideDisposalGeofence: true,
+        disposalSiteName: 'Chengalpattu FSTP & STP Plant',
+      );
+      expect(phoneSpoof.livenessPassed, isFalse);
+      expect(phoneSpoof.isFullyVerified, isFalse);
+
+      final staticPaperSpoof = VehicleMlService.evaluateAnalysis(
+        analysis: const RawMlAnalysis(
+          recognizedText: 'TN-19-SV-1042',
+          labels: ['garbage truck (78%)'],
+          topConfidence: 0.78,
+          ranRealModel: true,
+          livenessPassed: false,
+          spoofReason: 'Static frozen image detected.',
+        ),
+        expectedVehicleNumber: 'TN-19-SV-1042',
+        isInsideDisposalGeofence: true,
+        disposalSiteName: 'Chengalpattu FSTP & STP Plant',
+      );
+      expect(staticPaperSpoof.livenessPassed, isFalse);
+      expect(staticPaperSpoof.isFullyVerified, isFalse);
 
       // Bike / motorcycle / car / random objects must be rejected by ML rules.
       expect(
@@ -141,17 +197,25 @@ void main() {
         isFalse,
       );
       expect(
+        VehicleMlService.isSewageTruckLabels(['Vehicle (88%)', 'Car (76%)']),
+        isFalse,
+      );
+      expect(
         VehicleMlService.isSewageTruckLabels(['coffee mug', 'table']),
         isFalse,
       );
 
-      // Heavy truck / tanker classes must be accepted.
+      // Heavy truck / tanker / Android ML Kit commercial vehicle classes must be accepted.
       expect(
         VehicleMlService.isSewageTruckLabels(['garbage truck (74%)', 'truck (18%)']),
         isTrue,
       );
       expect(
         VehicleMlService.isSewageTruckLabels(['trailer truck', 'tank']),
+        isTrue,
+      );
+      expect(
+        VehicleMlService.isSewageTruckLabels(['Vehicle (85%)', 'Transport (71%)']),
         isTrue,
       );
     });
@@ -208,11 +272,11 @@ void main() {
 
       expect(
         TripStateMachine.validateTransition(trip, TripStatus.completed),
-        contains('disposal photo'),
+        contains('live ML scanner'),
       );
 
       final completed = TripStateMachine.applyTransition(
-        trip.copyWith(samplePhotoTitle: 'live.jpg'),
+        trip.copyWith(mlVerified: true),
         TripStatus.completed,
       );
       expect(completed.status, TripStatus.completed);
@@ -327,13 +391,19 @@ void main() {
       expect(await store.markReachedDisposalPlace(store.activeTrip!), isTrue);
       expect(store.activeTrip!.status, TripStatus.disposalPending);
 
-      final uploaded = await store.uploadDisposalPhoto(
-        trip: store.activeTrip!,
+      final liveMl = await VehicleMlService.verifyDisposalPhoto(
         imageBytes: Uint8List.fromList(List.filled(32, 9)),
-        fileName: 'live_shot.jpg',
+        expectedVehicleNumber: 'TN-19-SV-1042',
+        isInsideDisposalGeofence: true,
+        disposalSiteName: disposal.name,
       );
-      expect(uploaded, isTrue);
+      final verified = await store.completeLiveScannerVerification(
+        trip: store.activeTrip!,
+        mlResult: liveMl,
+      );
+      expect(verified, isTrue);
       expect(store.activeTrip!.mlVerified, isTrue);
+      expect(store.activeTrip!.disposalPhotoUrl, startsWith('live-scanner://'));
 
       // Finish trip strictly via finishTrip -> moves to completedTrips (Old Logs)
       expect(await store.finishTrip(store.activeTrip!), isTrue);
@@ -358,6 +428,22 @@ void main() {
       expect(find.text('தமிழ்'), findsOneWidget);
       expect(find.text('EN'), findsOneWidget);
 
+      // Tap Scan Number Plate -> opens live scanner -> Demo fills plate automatically,
+      // then driver enters PIN password and taps Login.
+      await tester.tap(find.text('Scan Number Plate'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.text('Demo'));
+      await tester.pumpAndSettle();
+      final plateField = tester.widget<TextField>(
+        find.widgetWithText(TextField, 'Vehicle Number (Username)'),
+      );
+      expect(plateField.controller?.text, 'TN-19-SV-1042');
+
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Login PIN (Password)'),
+        '1234',
+      );
       await tester.tap(find.text('Login'));
       await tester.pumpAndSettle();
 
@@ -396,8 +482,8 @@ void main() {
       // Toggle Tamil in top-right corner
       await tester.tap(find.text('தமிழ்'));
       await tester.pumpAndSettle();
-      expect(find.text('தமிழ்நாடு அரசு'), findsOneWidget);
       expect(find.text('வாகன விவரம்'), findsOneWidget);
+      expect(find.text('உரிமையாளர் விவரம்'), findsOneWidget);
     });
   });
 }

@@ -35,9 +35,22 @@ class _DriverHomeShellState extends State<DriverHomeShell> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          store.vehicle?.registrationNumber ?? s.appShortTitle,
-          style: const TextStyle(fontWeight: FontWeight.bold),
+        title: Row(
+          children: [
+            Image.asset(
+              'assets/images/tn_logo.png',
+              height: 28,
+              width: 28,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                store.vehicle?.registrationNumber ?? s.appShortTitle,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
         ),
         actions: [
           IconButton(
@@ -50,7 +63,6 @@ class _DriverHomeShellState extends State<DriverHomeShell> {
       ),
       body: Column(
         children: [
-          GovernmentBanner(strings: s),
           SyncStatusBanner(store: store),
           Expanded(
             child: IndexedStack(

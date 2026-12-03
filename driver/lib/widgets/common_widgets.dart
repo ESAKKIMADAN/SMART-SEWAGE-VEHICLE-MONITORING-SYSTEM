@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../app.dart';
 import '../core/l10n/app_strings.dart';
 import '../services/driver_store.dart';
 
@@ -16,11 +17,24 @@ class LanguageToggleButton extends StatelessWidget {
       padding: const EdgeInsets.only(right: 8),
       child: SegmentedButton<AppLanguage>(
         showSelectedIcon: false,
-        style: const ButtonStyle(
+        style: ButtonStyle(
           visualDensity: VisualDensity.compact,
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          padding: WidgetStatePropertyAll(
-            EdgeInsets.symmetric(horizontal: 8, vertical: 0),
+          padding: const WidgetStatePropertyAll(
+            EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+          ),
+          backgroundColor: WidgetStateProperty.resolveWith((states) {
+            return states.contains(WidgetState.selected)
+                ? DriverApp.logoGreen
+                : const Color(0xFFF3F4F6);
+          }),
+          foregroundColor: WidgetStateProperty.resolveWith((states) {
+            return states.contains(WidgetState.selected)
+                ? Colors.white
+                : DriverApp.blackText;
+          }),
+          side: const WidgetStatePropertyAll(
+            BorderSide(color: Color(0xFFD1D5DB)),
           ),
         ),
         segments: const [
@@ -44,51 +58,7 @@ class LanguageToggleButton extends StatelessWidget {
   }
 }
 
-/// Official Chengalpattu / Government of Tamil Nadu header banner.
-class GovernmentBanner extends StatelessWidget {
-  const GovernmentBanner({super.key, required this.strings});
-
-  final AppStrings strings;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      color: Colors.teal.shade800,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      child: Row(
-        children: [
-          const Icon(Icons.account_balance, color: Colors.white, size: 22),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  strings.govTitle,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                Text(
-                  strings.districtTitle,
-                  style: const TextStyle(
-                    color: Colors.white70,
-                    fontSize: 11,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Simple padded card container with optional header title.
+/// Clean rounded white card container with black header and optional trailing.
 class SectionCard extends StatelessWidget {
   const SectionCard({
     super.key,
@@ -104,9 +74,9 @@ class SectionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: 14),
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -116,14 +86,15 @@ class SectionCard extends StatelessWidget {
                   child: Text(
                     title,
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
+                          fontWeight: FontWeight.w700,
+                          color: DriverApp.blackText,
                         ),
                   ),
                 ),
                 ?trailing,
               ],
             ),
-            const Divider(height: 18),
+            const SizedBox(height: 12),
             child,
           ],
         ),
@@ -132,7 +103,7 @@ class SectionCard extends StatelessWidget {
   }
 }
 
-/// Consistent key-value line used across driver info cards.
+/// Clean key-value line with neutral grey label and crisp black value.
 class KeyValueRow extends StatelessWidget {
   const KeyValueRow({
     super.key,
@@ -153,11 +124,12 @@ class KeyValueRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            width: 120,
+            width: 118,
             child: Text(
               label,
-              style: TextStyle(
-                color: Colors.grey.shade700,
+              style: const TextStyle(
+                color: DriverApp.subtleLabel,
+                fontSize: 13,
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -166,8 +138,9 @@ class KeyValueRow extends StatelessWidget {
             child: Text(
               value,
               style: TextStyle(
+                fontSize: 13.5,
                 fontWeight: FontWeight.w600,
-                color: valueColor,
+                color: valueColor ?? DriverApp.blackText,
               ),
             ),
           ),
@@ -193,18 +166,98 @@ class StatusChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: color.withValues(alpha: 0.5)),
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: color.withValues(alpha: 0.30)),
       ),
       child: Text(
         label,
         style: TextStyle(
           color: color,
-          fontSize: 12,
+          fontSize: 11.5,
           fontWeight: FontWeight.w700,
         ),
       ),
+    );
+  }
+}
+
+/// 4-step dotted horizontal progress stepper matched to the logo green.
+class DottedTripStepper extends StatelessWidget {
+  const DottedTripStepper({
+    super.key,
+    required this.currentStep,
+  });
+
+  /// 0 = Started, 1 = Client Done, 2 = Reached Release, 3 = Finished.
+  final int currentStep;
+
+  @override
+  Widget build(BuildContext context) {
+    const activeColor = DriverApp.logoGreen;
+    const doneColor = DriverApp.blackText;
+    const inactiveColor = Color(0xFFD1D5DB);
+
+    return Row(
+      children: List.generate(7, (index) {
+        if (index.isOdd) {
+          final stepBefore = index ~/ 2;
+          final isDone = currentStep > stepBefore;
+          return Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final count = (constraints.maxWidth / 7).floor().clamp(3, 18);
+                  return Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: List.generate(
+                      count,
+                      (_) => Container(
+                        width: 3,
+                        height: 2,
+                        decoration: BoxDecoration(
+                          color: isDone ? activeColor : inactiveColor,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          );
+        }
+
+        final stepIndex = index ~/ 2;
+        final isCompleted = currentStep > stepIndex;
+        final isCurrent = currentStep == stepIndex;
+        final circleBg = isCurrent
+            ? activeColor
+            : isCompleted
+                ? doneColor
+                : Colors.white;
+        final borderCol = isCurrent
+            ? activeColor
+            : isCompleted
+                ? doneColor
+                : inactiveColor;
+
+        return Container(
+          width: 22,
+          height: 22,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: circleBg,
+            border: Border.all(color: borderCol, width: 2),
+          ),
+          child: Icon(
+            isCompleted || isCurrent ? Icons.check : Icons.circle,
+            size: isCompleted || isCurrent ? 13 : 6,
+            color: (isCompleted || isCurrent) ? Colors.white : inactiveColor,
+          ),
+        );
+      }),
     );
   }
 }
@@ -227,7 +280,7 @@ class SyncStatusBanner extends StatelessWidget {
           Container(
             width: double.infinity,
             color: Colors.amber.shade50,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
             child: Row(
               children: [
                 const Icon(Icons.sync_problem, size: 16, color: Colors.orange),
@@ -238,6 +291,7 @@ class SyncStatusBanner extends StatelessWidget {
                     style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
+                      color: DriverApp.blackText,
                     ),
                   ),
                 ),
@@ -266,14 +320,18 @@ class SyncStatusBanner extends StatelessWidget {
         if (store.errorMessage == null && store.statusMessage != null)
           Container(
             width: double.infinity,
-            color: Colors.teal.shade50,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            color: DriverApp.lightGreenCard,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
             child: Row(
               children: [
                 Expanded(
                   child: Text(
                     store.statusMessage!,
-                    style: TextStyle(fontSize: 12, color: Colors.teal.shade900),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: DriverApp.blackText,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ),
                 InkWell(

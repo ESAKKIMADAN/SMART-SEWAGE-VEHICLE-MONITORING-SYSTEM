@@ -47,14 +47,16 @@ class TripStateMachine {
     }
     if (targetStatus == TripStatus.completed &&
         !trip.hasDisposalPhoto &&
+        !trip.mlVerified &&
         !allowCompletionWithoutPhotoOverride) {
-      return 'Upload a timestamped & GPS-tagged disposal photo before completing the trip.';
+      return 'Scan vehicle & number plate via live ML scanner before completing the trip.';
     }
     if (targetStatus == TripStatus.completed &&
         !trip.hasDisposalPhoto &&
+        !trip.mlVerified &&
         allowCompletionWithoutPhotoOverride &&
         overrideReason.trim().length < 5) {
-      return 'Provide a brief reason (at least 5 characters) when completing without a disposal photo.';
+      return 'Provide a brief reason (at least 5 characters) when completing without live verification.';
     }
     return null;
   }
