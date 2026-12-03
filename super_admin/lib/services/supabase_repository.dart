@@ -22,11 +22,27 @@ class SupabaseRepository implements SuperAdminRepository {
   @override
   Future<String?> signIn(String email, String password) async {
     try {
-      final res = await _db.auth.signInWithPassword(email: email.trim(), password: password);
+      final raw = email.trim();
+      var loginEmail = raw;
+      try {
+        final resolved = await _db.rpc(
+          'resolve_gate_login_email',
+          params: {'p_identifier': raw},
+        );
+        if (resolved is List && resolved.isNotEmpty) {
+          final first = resolved.first as Map<String, dynamic>;
+          final resolvedEmail = (first['email'] ?? '') as String;
+          if (resolvedEmail.isNotEmpty) loginEmail = resolvedEmail;
+        }
+      } catch (_) {
+        // Fallback to raw email when resolve_gate_login_email RPC is not yet added.
+      }
+
+      final res = await _db.auth.signInWithPassword(email: loginEmail, password: password);
       final uid = res.user?.id;
       if (uid == null) return 'Sign-in failed. Please try again.';
 
-      // Only Super Admins may use this website.
+      // Only the single Super Admin may use this portal.
       final profile = await _db
           .from('app_profiles')
           .select('role, full_name')
@@ -34,7 +50,7 @@ class SupabaseRepository implements SuperAdminRepository {
           .maybeSingle();
       if (profile == null || profile['role'] != 'super_admin') {
         await _db.auth.signOut();
-        return 'This account is not a Super Admin account.';
+        return 'This account is not the Super Admin account.';
       }
       _label = (profile['full_name'] ?? '') as String;
       return null;
@@ -68,6 +84,39 @@ class SupabaseRepository implements SuperAdminRepository {
   Future<void> updatePanchayat(Panchayat p) async {
     final map = p.toMap()..remove('id');
     await _db.from('panchayats').update(map).eq('id', p.id);
+  }
+
+  @override
+  Future<List<PanchayatAdminAccount>> panchayatAdmins() async {
+    try {
+      final data = await _db
+          .from('app_profiles')
+          .select('panchayat_id, login_id, email, full_name')
+          .eq('role', 'panchayat_admin');
+      return _rows(data).map(PanchayatAdminAccount.fromMap).toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  @override
+  Future<void> provisionPanchayatAdmin({
+    required String panchayatId,
+    required String loginId,
+    required String email,
+    required String password,
+    required String fullName,
+  }) async {
+    await _db.rpc(
+      'provision_panchayat_admin',
+      params: {
+        'p_panchayat_id': panchayatId,
+        'p_login_id': loginId.trim().toUpperCase(),
+        'p_email': email.trim().toLowerCase(),
+        'p_password': password,
+        'p_full_name': fullName.trim(),
+      },
+    );
   }
 
   @override

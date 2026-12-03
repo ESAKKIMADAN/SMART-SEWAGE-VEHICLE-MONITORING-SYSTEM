@@ -59,8 +59,8 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   Future<void> _submit() async {
-    if (!widget.repo.isDemo && (_email.text.trim().isEmpty || _password.text.isEmpty)) {
-      setState(() => _error = 'Enter your email and password.');
+    if (_email.text.trim().isEmpty || _password.text.isEmpty) {
+      setState(() => _error = 'Enter your Super Admin Login ID (or Email) and Password.');
       return;
     }
     setState(() {
@@ -160,39 +160,38 @@ class _LoginPageState extends State<LoginPage> {
                     const SizedBox(height: 22),
                     if (demo)
                       Container(
-                        padding: const EdgeInsets.all(14),
+                        margin: const EdgeInsets.only(bottom: 14),
+                        padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
                           color: AppTheme.lightGreenCard,
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(color: AppTheme.lightGreenBorder),
                         ),
                         child: const Text(
-                          'Demo mode: showing Chengalpattu District sample data. Connect Supabase below for live sync.',
-                          style: TextStyle(color: AppTheme.blackText, fontSize: 13),
-                        ),
-                      )
-                    else ...[
-                      TextField(
-                        controller: _email,
-                        keyboardType: TextInputType.emailAddress,
-                        autofillHints: const [AutofillHints.username],
-                        decoration: const InputDecoration(labelText: 'Email'),
-                      ),
-                      const SizedBox(height: 14),
-                      TextField(
-                        controller: _password,
-                        obscureText: _hide,
-                        autofillHints: const [AutofillHints.password],
-                        onSubmitted: (_) => _submit(),
-                        decoration: InputDecoration(
-                          labelText: 'Password',
-                          suffixIcon: IconButton(
-                            icon: Icon(_hide ? Icons.visibility_off : Icons.visibility),
-                            onPressed: () => setState(() => _hide = !_hide),
-                          ),
+                          'Single Super Admin Demo Login: ID SUPER-ADMIN · Pass superadmin123',
+                          style: TextStyle(color: AppTheme.blackText, fontSize: 12.5),
                         ),
                       ),
-                    ],
+                    TextField(
+                      controller: _email,
+                      keyboardType: TextInputType.emailAddress,
+                      autofillHints: const [AutofillHints.username],
+                      decoration: const InputDecoration(labelText: 'Super Admin ID / Email'),
+                    ),
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: _password,
+                      obscureText: _hide,
+                      autofillHints: const [AutofillHints.password],
+                      onSubmitted: (_) => _submit(),
+                      decoration: InputDecoration(
+                        labelText: 'Password',
+                        suffixIcon: IconButton(
+                          icon: Icon(_hide ? Icons.visibility_off : Icons.visibility),
+                          onPressed: () => setState(() => _hide = !_hide),
+                        ),
+                      ),
+                    ),
                     if (_error != null) ...[
                       const SizedBox(height: 12),
                       Text(_error!, style: const TextStyle(color: AppTheme.red)),
@@ -206,7 +205,7 @@ class _LoginPageState extends State<LoginPage> {
                               width: 18,
                               child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                             )
-                          : Text(demo ? 'Enter demo' : 'Sign in'),
+                          : const Text('Sign In'),
                     ),
                     if (widget.onApplyBackend != null) ...[
                       const SizedBox(height: 12),

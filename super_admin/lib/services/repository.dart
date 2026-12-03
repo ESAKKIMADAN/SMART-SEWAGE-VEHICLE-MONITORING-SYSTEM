@@ -16,6 +16,16 @@ abstract class SuperAdminRepository {
   Future<void> createPanchayat(Panchayat p);
   Future<void> updatePanchayat(Panchayat p);
 
+  /// Panchayat Admin accounts (provisioned strictly by the single Super Admin).
+  Future<List<PanchayatAdminAccount>> panchayatAdmins();
+  Future<void> provisionPanchayatAdmin({
+    required String panchayatId,
+    required String loginId,
+    required String email,
+    required String password,
+    required String fullName,
+  });
+
   Future<List<Vehicle>> vehicles();
   Future<List<Trip>> trips();
   Future<List<AlertItem>> alerts();

@@ -45,8 +45,23 @@ class SupabaseAdminRepository implements AdminBackendRepository {
     required String password,
   }) async {
     try {
+      var loginEmail = email.trim();
+      try {
+        final resolved = await _client.rpc(
+          'resolve_gate_login_email',
+          params: {'p_identifier': loginEmail},
+        );
+        if (resolved is List && resolved.isNotEmpty) {
+          final first = resolved.first as Map<String, dynamic>;
+          final resolvedEmail = (first['email'] ?? '') as String;
+          if (resolvedEmail.isNotEmpty) loginEmail = resolvedEmail;
+        }
+      } catch (_) {
+        // Fallback cleanly to email login if RPC is not installed yet
+      }
+
       final res = await _client.auth.signInWithPassword(
-        email: email.trim(),
+        email: loginEmail,
         password: password,
       );
       final uid = res.user?.id;

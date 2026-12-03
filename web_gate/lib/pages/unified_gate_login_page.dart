@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:panchayat_admin/core/theme/app_theme.dart' as admin_theme;
+import 'package:super_admin/services/demo_repository.dart' as sa_demo;
 
 import '../services/web_gate_controller.dart';
 
-/// Unified Web Gate Sign-In page styled identically to the Vehicle App
-/// (White + Very Light Green + Tamil Nadu Government Emblem + Google Sans).
+/// Unified Web Gate Sign-In page requiring Login ID / Email + Password for
+/// the single Super Admin and all Super-Admin-created Panchayat Admins.
 class UnifiedGateLoginPage extends StatefulWidget {
   const UnifiedGateLoginPage({super.key, required this.controller});
 
@@ -15,12 +16,11 @@ class UnifiedGateLoginPage extends StatefulWidget {
 }
 
 class _UnifiedGateLoginPageState extends State<UnifiedGateLoginPage> {
-  final _emailCtrl = TextEditingController();
+  final _idCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
   late final TextEditingController _urlCtrl;
   late final TextEditingController _anonKeyCtrl;
 
-  GatePortalRole _selectedRole = GatePortalRole.panchayatAdmin;
   bool _obscurePassword = true;
   bool _showConnection = false;
   bool _useSupabaseSwitch = false;
@@ -37,19 +37,25 @@ class _UnifiedGateLoginPageState extends State<UnifiedGateLoginPage> {
 
   @override
   void dispose() {
-    _emailCtrl.dispose();
+    _idCtrl.dispose();
     _passwordCtrl.dispose();
     _urlCtrl.dispose();
     _anonKeyCtrl.dispose();
     super.dispose();
   }
 
-  Future<void> _submitLive() async {
-    await widget.controller.signInWithSupabase(
-      email: _emailCtrl.text,
+  Future<void> _submit() async {
+    await widget.controller.signInWithIdAndPassword(
+      identifier: _idCtrl.text,
       password: _passwordCtrl.text,
-      preferredPortal: _selectedRole,
     );
+  }
+
+  void _fillDemoCredentials(String loginId, String password) {
+    setState(() {
+      _idCtrl.text = loginId;
+      _passwordCtrl.text = password;
+    });
   }
 
   Future<void> _applyConnection() async {
@@ -120,7 +126,7 @@ class _UnifiedGateLoginPageState extends State<UnifiedGateLoginPage> {
                 ),
               ),
               child: Text(
-                demo ? 'Demo Gate' : 'Supabase Live',
+                demo ? 'ID & Pass Gate' : 'Supabase Live',
                 style: const TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
@@ -136,7 +142,7 @@ class _UnifiedGateLoginPageState extends State<UnifiedGateLoginPage> {
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 680),
+              constraints: const BoxConstraints(maxWidth: 600),
               child: Card(
                 elevation: 0,
                 color: Colors.white,
@@ -182,16 +188,16 @@ class _UnifiedGateLoginPageState extends State<UnifiedGateLoginPage> {
                                 Text(
                                   'SMART SEWAGE VEHICLE MONITORING SYSTEM',
                                   style: TextStyle(
-                                    fontSize: 16.5,
+                                    fontSize: 16,
                                     fontWeight: FontWeight.w700,
                                     color: admin_theme.AppTheme.blackText,
                                   ),
                                 ),
                                 SizedBox(height: 3),
                                 Text(
-                                  'Government of Tamil Nadu • Panchayat Admin & Collector Office Gate',
+                                  'Single Super Admin • Panchayat Admins Provisioned by Super Admin',
                                   style: TextStyle(
-                                    fontSize: 13,
+                                    fontSize: 12.5,
                                     color: admin_theme.AppTheme.subtleLabel,
                                   ),
                                 ),
@@ -201,184 +207,45 @@ class _UnifiedGateLoginPageState extends State<UnifiedGateLoginPage> {
                         ],
                       ),
                       const SizedBox(height: 24),
-                      const Text(
-                        'Select Access Role',
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w700,
-                          color: admin_theme.AppTheme.blackText,
+                      TextField(
+                        controller: _idCtrl,
+                        keyboardType: TextInputType.emailAddress,
+                        autofillHints: const [AutofillHints.username],
+                        decoration: const InputDecoration(
+                          labelText: 'Login ID or Email',
+                          hintText: 'SUPER-ADMIN or CGL-ADMIN-01',
+                          prefixIcon: Icon(Icons.badge_outlined),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      TextField(
+                        controller: _passwordCtrl,
+                        obscureText: _obscurePassword,
+                        autofillHints: const [AutofillHints.password],
+                        onSubmitted: (_) => _submit(),
+                        decoration: InputDecoration(
+                          labelText: 'Password',
+                          prefixIcon: const Icon(Icons.lock_outline),
+                          suffixIcon: IconButton(
+                            onPressed: () => setState(
+                              () => _obscurePassword = !_obscurePassword,
+                            ),
+                            icon: Icon(
+                              _obscurePassword
+                                  ? Icons.visibility_off
+                                  : Icons.visibility,
+                            ),
+                          ),
                         ),
                       ),
                       const SizedBox(height: 10),
-                      LayoutBuilder(
-                        builder: (context, constraints) {
-                          final stacked = constraints.maxWidth < 500;
-                          final cards = [
-                            _RoleCard(
-                              title: 'Panchayat Admin',
-                              subtitle:
-                                  'Fleet, Drivers, Dispatch Trips, Live GPS & ML Verification',
-                              icon: Icons.admin_panel_settings_outlined,
-                              selected: _selectedRole ==
-                                  GatePortalRole.panchayatAdmin,
-                              onTap: () => setState(
-                                () => _selectedRole =
-                                    GatePortalRole.panchayatAdmin,
-                              ),
-                            ),
-                            _RoleCard(
-                              title: 'Super Admin',
-                              subtitle:
-                                  'District Collector Office • All Panchayats, KPIs & Alerts',
-                              icon: Icons.shield_outlined,
-                              selected:
-                                  _selectedRole == GatePortalRole.superAdmin,
-                              onTap: () => setState(
-                                () => _selectedRole = GatePortalRole.superAdmin,
-                              ),
-                            ),
-                          ];
-                          if (stacked) {
-                            return Column(
-                              children: [
-                                cards[0],
-                                const SizedBox(height: 10),
-                                cards[1],
-                              ],
-                            );
-                          }
-                          return Row(
-                            children: [
-                              Expanded(child: cards[0]),
-                              const SizedBox(width: 12),
-                              Expanded(child: cards[1]),
-                            ],
-                          );
-                        },
+                      const Text(
+                        'Only 1 Super Admin account exists. Panchayat Admin logins are created and managed inside the Super Admin portal.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: admin_theme.AppTheme.subtleLabel,
+                        ),
                       ),
-                      const SizedBox(height: 22),
-                      if (demo) ...[
-                        Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: admin_theme.AppTheme.lightGreenCard,
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: admin_theme.AppTheme.lightGreenBorder,
-                            ),
-                          ),
-                          child: const Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Synced Chengalpattu Demo Data',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 13.5,
-                                  color: admin_theme.AppTheme.blackText,
-                                ),
-                              ),
-                              SizedBox(height: 4),
-                              Text(
-                                'Synced with Vehicle App: Vehicle TN-19-SV-1042 • Driver Madan Kumar • Trip TRP-CGL-101 • Chengalpattu FSTP & STP Plant. Choose a role above to enter directly.',
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  color: admin_theme.AppTheme.blackText,
-                                  height: 1.4,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 18),
-                        SizedBox(
-                          height: 50,
-                          child: FilledButton.icon(
-                            onPressed: ctrl.isBusy
-                                ? null
-                                : () {
-                                    if (_selectedRole ==
-                                        GatePortalRole.superAdmin) {
-                                      ctrl.enterDemoAsSuperAdmin();
-                                    } else {
-                                      ctrl.enterDemoAsPanchayatAdmin();
-                                    }
-                                  },
-                            icon: ctrl.isBusy
-                                ? const SizedBox(
-                                    width: 18,
-                                    height: 18,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: Colors.white,
-                                    ),
-                                  )
-                                : const Icon(Icons.login_rounded),
-                            label: Text(
-                              _selectedRole == GatePortalRole.superAdmin
-                                  ? 'Enter Super Admin Portal (Demo)'
-                                  : 'Enter Panchayat Admin Portal (Demo)',
-                            ),
-                          ),
-                        ),
-                      ] else ...[
-                        TextField(
-                          controller: _emailCtrl,
-                          keyboardType: TextInputType.emailAddress,
-                          autofillHints: const [AutofillHints.username],
-                          decoration: const InputDecoration(
-                            labelText: 'Officer Email',
-                            prefixIcon: Icon(Icons.email_outlined),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        TextField(
-                          controller: _passwordCtrl,
-                          obscureText: _obscurePassword,
-                          autofillHints: const [AutofillHints.password],
-                          onSubmitted: (_) => _submitLive(),
-                          decoration: InputDecoration(
-                            labelText: 'Password',
-                            prefixIcon: const Icon(Icons.lock_outline),
-                            suffixIcon: IconButton(
-                              onPressed: () => setState(
-                                () => _obscurePassword = !_obscurePassword,
-                              ),
-                              icon: Icon(
-                                _obscurePassword
-                                    ? Icons.visibility_off
-                                    : Icons.visibility,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        const Text(
-                          'Role (Panchayat Admin or Super Admin) is automatically routed from your Supabase app_profiles record.',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: admin_theme.AppTheme.subtleLabel,
-                          ),
-                        ),
-                        const SizedBox(height: 18),
-                        SizedBox(
-                          height: 50,
-                          child: FilledButton.icon(
-                            onPressed: ctrl.isBusy ? null : _submitLive,
-                            icon: ctrl.isBusy
-                                ? const SizedBox(
-                                    width: 18,
-                                    height: 18,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: Colors.white,
-                                    ),
-                                  )
-                                : const Icon(Icons.login_rounded),
-                            label: const Text('Sign In to Web Portal'),
-                          ),
-                        ),
-                      ],
                       if (ctrl.errorMessage != null) ...[
                         const SizedBox(height: 14),
                         Container(
@@ -393,6 +260,102 @@ class _UnifiedGateLoginPageState extends State<UnifiedGateLoginPage> {
                               color: admin_theme.AppTheme.criticalRed,
                               fontSize: 13,
                             ),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 20),
+                      SizedBox(
+                        height: 50,
+                        child: FilledButton.icon(
+                          onPressed: ctrl.isBusy ? null : _submit,
+                          icon: ctrl.isBusy
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Icon(Icons.login_rounded),
+                          label: const Text('Sign In with ID & Password'),
+                        ),
+                      ),
+                      if (demo) ...[
+                        const SizedBox(height: 20),
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: admin_theme.AppTheme.lightGreenCard,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: admin_theme.AppTheme.lightGreenBorder,
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Demo Accounts (Tap to fill ID & Password)',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13,
+                                  color: admin_theme.AppTheme.blackText,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: [
+                                  ActionChip(
+                                    avatar: const Icon(
+                                      Icons.shield_outlined,
+                                      size: 16,
+                                      color: admin_theme.AppTheme.logoGreen,
+                                    ),
+                                    label: const Text(
+                                      'Super Admin: ${sa_demo.DemoRepository.superAdminLoginId}',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                    onPressed: () => _fillDemoCredentials(
+                                      sa_demo.DemoRepository.superAdminLoginId,
+                                      sa_demo.DemoRepository.superAdminPassword,
+                                    ),
+                                  ),
+                                  for (final acct in ctrl.demoPanchayatAdmins)
+                                    ActionChip(
+                                      avatar: const Icon(
+                                        Icons.admin_panel_settings_outlined,
+                                        size: 16,
+                                        color: admin_theme.AppTheme.logoGreen,
+                                      ),
+                                      label: Text(
+                                        'Admin: ${acct.loginId}',
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                      onPressed: () => _fillDemoCredentials(
+                                        acct.loginId,
+                                        acct.password,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              const Text(
+                                'Default Passwords — Super Admin: superadmin123 · Panchayat Admins: admin123',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: admin_theme.AppTheme.subtleLabel,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
@@ -413,7 +376,7 @@ class _UnifiedGateLoginPageState extends State<UnifiedGateLoginPage> {
                           contentPadding: EdgeInsets.zero,
                           title: const Text('Use Live Supabase Server'),
                           subtitle: const Text(
-                            'Connect both Panchayat Admin & Super Admin to live database',
+                            'Connect both Super Admin & Panchayat Admins to live database',
                           ),
                           value: _useSupabaseSwitch,
                           onChanged: (v) =>
@@ -445,89 +408,6 @@ class _UnifiedGateLoginPageState extends State<UnifiedGateLoginPage> {
               ),
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _RoleCard extends StatelessWidget {
-  const _RoleCard({
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String title;
-  final String subtitle;
-  final IconData icon;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: selected
-              ? admin_theme.AppTheme.lightGreenCard
-              : admin_theme.AppTheme.surfaceBg,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: selected
-                ? admin_theme.AppTheme.logoGreen
-                : admin_theme.AppTheme.cardBorder,
-            width: selected ? 1.8 : 1,
-          ),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(
-              icon,
-              size: 22,
-              color: selected
-                  ? admin_theme.AppTheme.logoGreen
-                  : admin_theme.AppTheme.subtleLabel,
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
-                      color: admin_theme.AppTheme.blackText,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      color: admin_theme.AppTheme.subtleLabel,
-                      height: 1.3,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (selected)
-              const Icon(
-                Icons.check_circle,
-                size: 18,
-                color: admin_theme.AppTheme.logoGreen,
-              ),
-          ],
         ),
       ),
     );

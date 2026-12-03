@@ -64,7 +64,7 @@ void main() {
     expect(tRound.disposalPhotoUrl, 'live-scanner://TN-19-SV-1042/1234');
   });
 
-  testWidgets('Panchayat Admin Demo sign-in loads aligned Chengalpattu fleet',
+  testWidgets('Panchayat Admin Demo sign-in requires valid ID & password',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1.0;
@@ -72,9 +72,11 @@ void main() {
 
     final store = PanchayatAdminStore();
     await tester.pumpWidget(PanchayatAdminApp(store: store));
-    expect(find.text('Enter Demo Portal'), findsOneWidget);
+    expect(find.text('Sign In'), findsOneWidget);
 
-    await tester.tap(find.text('Enter Demo Portal'));
+    await tester.enterText(find.byType(TextField).at(0), 'CGL-ADMIN-01');
+    await tester.enterText(find.byType(TextField).at(1), 'admin123');
+    await tester.tap(find.text('Sign In'));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('TN-19-SV-1042'), findsWidgets);

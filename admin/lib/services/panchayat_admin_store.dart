@@ -18,10 +18,27 @@ import 'supabase_admin_repository.dart';
 
 /// Persistent/local demonstration implementation of [AdminBackendRepository].
 class DemoPanchayatRepository implements AdminBackendRepository {
-  DemoPanchayatRepository({this.panchayatId = AppConstants.defaultPanchayatId});
+  DemoPanchayatRepository({
+    this.panchayatId = AppConstants.defaultPanchayatId,
+    this.panchayatName = AppConstants.defaultPanchayatName,
+    this.panchayatCode = AppConstants.defaultPanchayatCode,
+    this.district = AppConstants.defaultDistrict,
+    this.adminName = AppConstants.defaultAdminName,
+    this.adminEmail = AppConstants.defaultAdminEmail,
+    this.adminPhone = AppConstants.defaultAdminPhone,
+  });
 
   @override
   final String panchayatId;
+  final String panchayatName;
+  final String panchayatCode;
+  final String district;
+  final String adminName;
+  final String adminEmail;
+  final String adminPhone;
+
+  static const String demoLoginId = 'CGL-ADMIN-01';
+  static const String demoPassword = 'admin123';
 
   @override
   bool get isRemote => false;
@@ -30,8 +47,19 @@ class DemoPanchayatRepository implements AdminBackendRepository {
   String get backendLabel => 'Demo Mode (Chengalpattu Sample Fleet)';
 
   @override
-  Future<String?> signIn({required String email, required String password}) async =>
-      null;
+  Future<String?> signIn({required String email, required String password}) async {
+    final id = email.trim().toLowerCase();
+    if (id.isEmpty || password.isEmpty) {
+      return 'Enter Panchayat Admin Login ID (or Email) and Password.';
+    }
+    final validId = id == demoLoginId.toLowerCase() ||
+        id == AppConstants.defaultAdminEmail.toLowerCase() ||
+        id == adminEmail.toLowerCase();
+    if (!validId || password != demoPassword) {
+      return 'Invalid Panchayat Admin ID or password.';
+    }
+    return null;
+  }
 
   @override
   Future<void> signOut() async {}
@@ -40,12 +68,12 @@ class DemoPanchayatRepository implements AdminBackendRepository {
   Future<AdminBundle> loadBundle() async {
     return AdminBundle(
       panchayatId: panchayatId,
-      panchayatName: AppConstants.defaultPanchayatName,
-      panchayatCode: AppConstants.defaultPanchayatCode,
-      district: AppConstants.defaultDistrict,
-      adminName: AppConstants.defaultAdminName,
-      adminEmail: AppConstants.defaultAdminEmail,
-      adminPhone: AppConstants.defaultAdminPhone,
+      panchayatName: panchayatName,
+      panchayatCode: panchayatCode,
+      district: district,
+      adminName: adminName,
+      adminEmail: adminEmail,
+      adminPhone: adminPhone,
       owners: DemoData.buildOwners(panchayatId),
       vehicles: DemoData.buildVehicles(panchayatId),
       drivers: DemoData.buildDrivers(panchayatId),
@@ -279,6 +307,40 @@ class PanchayatAdminStore extends ChangeNotifier {
       await refreshData(silent: true);
       _isSignedIn = true;
       _startRealtime();
+      return true;
+    } catch (e) {
+      _errorMessage = '$e';
+      return false;
+    } finally {
+      _isBusy = false;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
+  /// Attaches a Super-Admin-provisioned Demo Panchayat session from Web Gate.
+  Future<bool> attachDemoPanchayat({
+    required String panchayatId,
+    required String panchayatName,
+    String district = AppConstants.defaultDistrict,
+    String adminName = AppConstants.defaultAdminName,
+    String adminEmail = AppConstants.defaultAdminEmail,
+    String adminPhone = AppConstants.defaultAdminPhone,
+  }) async {
+    _isBusy = true;
+    _errorMessage = null;
+    notifyListeners();
+    try {
+      _repository = DemoPanchayatRepository(
+        panchayatId: panchayatId,
+        panchayatName: panchayatName,
+        panchayatCode: panchayatId.toUpperCase(),
+        district: district,
+        adminName: adminName,
+        adminEmail: adminEmail,
+        adminPhone: adminPhone,
+      );
+      await refreshData(silent: true);
+      _isSignedIn = true;
       return true;
     } catch (e) {
       _errorMessage = '$e';

@@ -48,6 +48,26 @@ void main() {
     final n = store.panchayats.length;
     await store.createPanchayat(const Panchayat(id: 'p-new', name: 'New', district: 'D'));
     expect(store.panchayats.length, n + 1);
+
+    final err = await store.provisionPanchayatAdmin(
+      panchayatId: 'p-new',
+      loginId: 'NEW-ADMIN-01',
+      email: 'newadmin@ssvms.gov.in',
+      password: 'pass1234',
+      fullName: 'New Officer',
+    );
+    expect(err, isNull);
+    expect(store.adminAccountFor('p-new')?.loginId, 'NEW-ADMIN-01');
+
+    // Enforces single Super Admin account rule
+    final dupErr = await store.provisionPanchayatAdmin(
+      panchayatId: 'p-new',
+      loginId: DemoRepository.superAdminLoginId,
+      email: 'dup@ssvms.gov.in',
+      password: 'pass1234',
+      fullName: 'Dup',
+    );
+    expect(dupErr, isNotNull);
     store.dispose();
   });
 }

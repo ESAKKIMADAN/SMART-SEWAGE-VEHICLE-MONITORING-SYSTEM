@@ -13,6 +13,7 @@ class SuperAdminStore extends ChangeNotifier {
   final SuperAdminRepository repo;
 
   List<Panchayat> panchayats = const [];
+  List<PanchayatAdminAccount> adminAccounts = const [];
   List<Vehicle> vehicles = const [];
   List<Trip> trips = const [];
   List<AlertItem> alerts = const [];
@@ -65,11 +66,13 @@ class SuperAdminStore extends ChangeNotifier {
         repo.vehicles(),
         repo.trips(),
         repo.alerts(),
+        repo.panchayatAdmins(),
       ]);
       panchayats = results[0] as List<Panchayat>;
       vehicles = results[1] as List<Vehicle>;
       trips = results[2] as List<Trip>;
       alerts = results[3] as List<AlertItem>;
+      adminAccounts = results[4] as List<PanchayatAdminAccount>;
       lastUpdated = DateTime.now();
       error = null;
     } catch (e) {
@@ -95,6 +98,35 @@ class SuperAdminStore extends ChangeNotifier {
 
   Future<String?> createPanchayat(Panchayat p) => _write(() => repo.createPanchayat(p));
   Future<String?> updatePanchayat(Panchayat p) => _write(() => repo.updatePanchayat(p));
+  Future<String?> provisionPanchayatAdmin({
+    required String panchayatId,
+    required String loginId,
+    required String email,
+    required String password,
+    required String fullName,
+  }) async {
+    try {
+      await repo.provisionPanchayatAdmin(
+        panchayatId: panchayatId,
+        loginId: loginId,
+        email: email,
+        password: password,
+        fullName: fullName,
+      );
+      await refresh(silent: true);
+      return null;
+    } catch (e) {
+      return '$e'.replaceFirst('Bad state: ', '').replaceFirst('Invalid argument(s): ', '');
+    }
+  }
+
+  PanchayatAdminAccount? adminAccountFor(String panchayatId) {
+    for (final a in adminAccounts) {
+      if (a.panchayatId == panchayatId) return a;
+    }
+    return null;
+  }
+
   Future<String?> resolveAlert(String id, String remarks) => _write(() => repo.resolveAlert(id, remarks));
 
   // ---- Lookups & statistics ------------------------------------------------

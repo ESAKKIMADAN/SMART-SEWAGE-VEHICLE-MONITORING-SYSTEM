@@ -4,6 +4,7 @@ import 'package:panchayat_admin/services/panchayat_admin_store.dart'
     as admin_store;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:super_admin/core/config.dart' as sa_cfg;
+import 'package:super_admin/models/models.dart' as sa_models;
 import 'package:super_admin/services/demo_repository.dart' as sa_demo;
 import 'package:super_admin/services/store.dart' as sa_store;
 import 'package:super_admin/services/supabase_repository.dart' as sa_supa;
@@ -16,14 +17,15 @@ enum GatePortalRole {
   superAdmin,
 }
 
-/// Coordinates authentication, backend connection settings, and role routing
-/// between Panchayat Admin and Super Admin on one single localhost web app.
+/// Coordinates ID + Password login across the single Super Admin account and
+/// all Super-Admin-created Panchayat Admin accounts on one localhost web app.
 class WebGateController extends ChangeNotifier {
   WebGateController({
     SharedPreferences? prefs,
     String? initialUrl,
     String? initialAnonKey,
-  }) : _prefs = prefs {
+  })  : _prefs = prefs,
+        _demoDirectory = sa_demo.DemoRepository(prefs: prefs) {
     final savedUrl = prefs?.getString(_prefUrl) ??
         prefs?.getString('admin_supabase_url') ??
         prefs?.getString('super_admin_supabase_url');
@@ -50,6 +52,7 @@ class WebGateController extends ChangeNotifier {
   static const String _prefAnonKey = 'ssvms_gate_supabase_anon_key';
 
   final SharedPreferences? _prefs;
+  final sa_demo.DemoRepository _demoDirectory;
 
   String _supabaseUrl = '';
   String _supabaseAnonKey = '';
@@ -72,6 +75,10 @@ class WebGateController extends ChangeNotifier {
   GatePortalRole get activeRole => _activeRole;
   admin_store.PanchayatAdminStore? get adminStore => _adminStore;
   sa_store.SuperAdminStore? get superAdminStore => _superAdminStore;
+
+  /// All demo Panchayat Admin accounts provisioned by the single Super Admin.
+  List<sa_models.PanchayatAdminAccount> get demoPanchayatAdmins =>
+      _demoDirectory.cachedAdminAccounts;
 
   static String _firstNonEmpty(List<String?> values) {
     for (final v in values) {
@@ -140,58 +147,72 @@ class WebGateController extends ChangeNotifier {
     }
   }
 
-  /// Signs into Demo mode as Panchayat Admin (Chengalpattu fleet).
-  Future<void> enterDemoAsPanchayatAdmin() async {
-    _busy = true;
-    _errorMessage = null;
-    notifyListeners();
-    try {
-      _disposePortals();
-      final store = admin_store.PanchayatAdminStore(prefs: _prefs);
-      await store.signIn(email: '', password: '');
-      _adminStore = store;
-      _activeRole = GatePortalRole.panchayatAdmin;
-    } catch (e) {
-      _errorMessage = 'Could not launch Panchayat Admin demo: $e';
-    } finally {
-      _busy = false;
-      if (!_disposed) notifyListeners();
-    }
-  }
-
-  /// Signs into Demo mode as District Super Admin (Collector Office).
-  Future<void> enterDemoAsSuperAdmin() async {
-    _busy = true;
-    _errorMessage = null;
-    notifyListeners();
-    try {
-      _disposePortals();
-      final store = sa_store.SuperAdminStore(sa_demo.DemoRepository());
-      _superAdminStore = store;
-      _activeRole = GatePortalRole.superAdmin;
-      await store.start();
-    } catch (e) {
-      _errorMessage = 'Could not launch Super Admin demo: $e';
-    } finally {
-      _busy = false;
-      if (!_disposed) notifyListeners();
-    }
-  }
-
-  /// Authenticates once against Supabase and routes automatically based on
-  /// `public.app_profiles.role` (`panchayat_admin` vs `super_admin`).
-  Future<bool> signInWithSupabase({
-    required String email,
+  /// Signs in using Login ID (or Email) + Password in either Demo or Live Supabase mode.
+  /// Routes automatically into the single Super Admin portal OR the specific
+  /// Super-Admin-created Panchayat Admin portal.
+  Future<bool> signInWithIdAndPassword({
+    required String identifier,
     required String password,
-    GatePortalRole? preferredPortal,
   }) async {
-    final cleanEmail = email.trim();
-    if (cleanEmail.isEmpty || password.isEmpty) {
-      _errorMessage = 'Enter your email and password.';
+    final cleanId = identifier.trim();
+    if (cleanId.isEmpty || password.isEmpty) {
+      _errorMessage = 'Enter your Login ID (or Email) and Password.';
       notifyListeners();
       return false;
     }
 
+    if (!isRemote) {
+      return _signInDemo(cleanId, password);
+    }
+    return _signInSupabase(cleanId, password);
+  }
+
+  Future<bool> _signInDemo(String cleanId, String password) async {
+    _busy = true;
+    _errorMessage = null;
+    notifyListeners();
+    try {
+      final auth = _demoDirectory.authenticateGate(cleanId, password);
+      if (auth.error != null) {
+        _errorMessage = auth.error;
+        return false;
+      }
+
+      if (auth.isSuperAdmin) {
+        _disposePortals();
+        // Share _demoDirectory so newly created Panchayats/Admins persist immediately!
+        final store = sa_store.SuperAdminStore(_demoDirectory);
+        _superAdminStore = store;
+        _activeRole = GatePortalRole.superAdmin;
+        await store.start();
+        return true;
+      }
+
+      final acct = auth.adminAccount!;
+      final panchayat = auth.panchayat!;
+      _disposePortals();
+      final store = admin_store.PanchayatAdminStore(prefs: _prefs);
+      await store.attachDemoPanchayat(
+        panchayatId: panchayat.id,
+        panchayatName: panchayat.name,
+        district: panchayat.district,
+        adminName: acct.fullName.isNotEmpty ? acct.fullName : acct.loginId,
+        adminEmail: acct.email,
+        adminPhone: panchayat.contactPhone,
+      );
+      _adminStore = store;
+      _activeRole = GatePortalRole.panchayatAdmin;
+      return true;
+    } catch (e) {
+      _errorMessage = 'Demo sign-in failed: $e';
+      return false;
+    } finally {
+      _busy = false;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
+  Future<bool> _signInSupabase(String cleanId, String password) async {
     _busy = true;
     _errorMessage = null;
     notifyListeners();
@@ -199,8 +220,26 @@ class WebGateController extends ChangeNotifier {
     try {
       await _ensureSupabaseInitialized();
       final client = Supabase.instance.client;
+
+      var resolvedEmail = cleanId;
+      try {
+        final lookup = await client.rpc(
+          'resolve_gate_login_email',
+          params: {'p_identifier': cleanId},
+        );
+        if (lookup is List && lookup.isNotEmpty) {
+          final first = lookup.first as Map<String, dynamic>;
+          final emailVal = (first['email'] ?? '') as String;
+          if (emailVal.isNotEmpty) {
+            resolvedEmail = emailVal;
+          }
+        }
+      } catch (_) {
+        // Fallback cleanly to email login if pre-auth RPC has not been installed yet
+      }
+
       final res = await client.auth.signInWithPassword(
-        email: cleanEmail,
+        email: resolvedEmail,
         password: password,
       );
       final uid = res.user?.id;
@@ -218,7 +257,7 @@ class WebGateController extends ChangeNotifier {
       if (profile == null) {
         await client.auth.signOut();
         _errorMessage =
-            'Account exists, but has no app_profiles row. Ask Super Admin to assign a role.';
+            'Account has no app_profiles role. Only the Super Admin or Super-Admin-created Panchayat Admins may log in.';
         return false;
       }
 
@@ -229,12 +268,11 @@ class WebGateController extends ChangeNotifier {
       if (role == 'driver') {
         await client.auth.signOut();
         _errorMessage =
-            'Driver accounts must log in via the SSVMS Driver Mobile App.';
+            'Vehicle/Driver accounts must log in via the SSVMS Vehicle Mobile App.';
         return false;
       }
 
-      if (role == 'super_admin' &&
-          preferredPortal != GatePortalRole.panchayatAdmin) {
+      if (role == 'super_admin') {
         _disposePortals();
         final repo = sa_supa.SupabaseRepository(initialLabel: fullName);
         final store = sa_store.SuperAdminStore(repo);
@@ -244,9 +282,7 @@ class WebGateController extends ChangeNotifier {
         return true;
       }
 
-      if (role == 'panchayat_admin' ||
-          (role == 'super_admin' &&
-              preferredPortal == GatePortalRole.panchayatAdmin)) {
+      if (role == 'panchayat_admin') {
         _disposePortals();
         final store = admin_store.PanchayatAdminStore(
           prefs: _prefs,
@@ -257,7 +293,7 @@ class WebGateController extends ChangeNotifier {
         );
         final ok = await store.attachSupabaseSession(
           panchayatId: panchayatId,
-          fullName: fullName.isNotEmpty ? fullName : cleanEmail,
+          fullName: fullName.isNotEmpty ? fullName : resolvedEmail,
         );
         if (!ok) {
           _errorMessage =

@@ -158,6 +158,7 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
                     const SizedBox(height: 20),
                     if (demo)
                       Container(
+                        margin: const EdgeInsets.only(bottom: 14),
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
                           color: AppTheme.lightGreenCard,
@@ -165,43 +166,41 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
                           border: Border.all(color: AppTheme.lightGreenBorder),
                         ),
                         child: const Text(
-                          'Demo mode: aligned Chengalpattu sample data (TN-19-SV-1042). Connect Supabase below for live Vehicle & Super Admin sync.',
+                          'Panchayat Admin accounts are created by the Super Admin. Demo ID: CGL-ADMIN-01 · Pass: admin123',
                           style: TextStyle(
                             fontSize: 12.5,
                             color: AppTheme.blackText,
                           ),
                         ),
-                      )
-                    else ...[
-                      TextField(
-                        controller: _emailCtrl,
-                        keyboardType: TextInputType.emailAddress,
-                        decoration: const InputDecoration(
-                          labelText: 'Panchayat Admin Email',
-                          border: OutlineInputBorder(),
-                        ),
                       ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: _passwordCtrl,
-                        obscureText: _obscurePassword,
-                        onSubmitted: (_) => _submit(),
-                        decoration: InputDecoration(
-                          labelText: 'Password',
-                          border: const OutlineInputBorder(),
-                          suffixIcon: IconButton(
-                            onPressed: () => setState(
-                              () => _obscurePassword = !_obscurePassword,
-                            ),
-                            icon: Icon(
-                              _obscurePassword
-                                  ? Icons.visibility_off
-                                  : Icons.visibility,
-                            ),
+                    TextField(
+                      controller: _emailCtrl,
+                      keyboardType: TextInputType.emailAddress,
+                      decoration: const InputDecoration(
+                        labelText: 'Panchayat Admin ID / Email',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _passwordCtrl,
+                      obscureText: _obscurePassword,
+                      onSubmitted: (_) => _submit(),
+                      decoration: InputDecoration(
+                        labelText: 'Password',
+                        border: const OutlineInputBorder(),
+                        suffixIcon: IconButton(
+                          onPressed: () => setState(
+                            () => _obscurePassword = !_obscurePassword,
+                          ),
+                          icon: Icon(
+                            _obscurePassword
+                                ? Icons.visibility_off
+                                : Icons.visibility,
                           ),
                         ),
                       ),
-                    ],
+                    ),
                     if (store.errorMessage != null) ...[
                       const SizedBox(height: 12),
                       Text(
@@ -223,7 +222,7 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
                                   color: Colors.white,
                                 ),
                               )
-                            : Text(demo ? 'Enter Demo Portal' : 'Sign In'),
+                            : const Text('Sign In'),
                       ),
                     ),
                     const SizedBox(height: 12),

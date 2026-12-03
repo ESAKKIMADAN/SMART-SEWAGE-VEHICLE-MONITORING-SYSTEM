@@ -85,6 +85,7 @@ class Panchayat {
     this.contactName = '',
     this.contactPhone = '',
     this.contactEmail = '',
+    this.adminLoginId = '',
     this.createdAt,
   });
 
@@ -95,6 +96,7 @@ class Panchayat {
   final String contactName;
   final String contactPhone;
   final String contactEmail;
+  final String adminLoginId;
   final DateTime? createdAt;
 
   factory Panchayat.fromMap(Map<String, dynamic> m) => Panchayat(
@@ -105,6 +107,7 @@ class Panchayat {
         contactName: (m['contact_name'] ?? '') as String,
         contactPhone: (m['contact_phone'] ?? '') as String,
         contactEmail: (m['contact_email'] ?? '') as String,
+        adminLoginId: (m['admin_login_id'] ?? '') as String,
         createdAt: _date(m['created_at']),
       );
 
@@ -117,6 +120,7 @@ class Panchayat {
         'contact_name': contactName,
         'contact_phone': contactPhone,
         'contact_email': contactEmail,
+        'admin_login_id': adminLoginId,
       };
 
   Panchayat copyWith({
@@ -126,6 +130,7 @@ class Panchayat {
     String? contactName,
     String? contactPhone,
     String? contactEmail,
+    String? adminLoginId,
   }) =>
       Panchayat(
         id: id,
@@ -135,8 +140,42 @@ class Panchayat {
         contactName: contactName ?? this.contactName,
         contactPhone: contactPhone ?? this.contactPhone,
         contactEmail: contactEmail ?? this.contactEmail,
+        adminLoginId: adminLoginId ?? this.adminLoginId,
         createdAt: createdAt,
       );
+}
+
+/// A Panchayat Admin login account provisioned exclusively by the Super Admin.
+class PanchayatAdminAccount {
+  const PanchayatAdminAccount({
+    required this.panchayatId,
+    required this.loginId,
+    required this.email,
+    required this.fullName,
+    this.password = '',
+  });
+
+  final String panchayatId;
+  final String loginId;
+  final String email;
+  final String fullName;
+  final String password;
+
+  factory PanchayatAdminAccount.fromMap(Map<String, dynamic> m) => PanchayatAdminAccount(
+        panchayatId: (m['panchayat_id'] ?? '') as String,
+        loginId: (m['login_id'] ?? '') as String,
+        email: (m['email'] ?? '') as String,
+        fullName: (m['full_name'] ?? '') as String,
+        password: (m['password'] ?? '') as String,
+      );
+
+  Map<String, dynamic> toMap({bool includePassword = false}) => {
+        'panchayat_id': panchayatId,
+        'login_id': loginId,
+        'email': email,
+        'full_name': fullName,
+        if (includePassword) 'password': password,
+      };
 }
 
 class Vehicle {
