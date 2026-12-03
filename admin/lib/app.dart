@@ -5,6 +5,7 @@ import 'core/routing/app_routes.dart';
 import 'core/theme/app_theme.dart';
 import 'pages/alerts/alerts_page.dart';
 import 'pages/assignments/trip_assignment_page.dart';
+import 'pages/auth/admin_login_page.dart';
 import 'pages/dashboard/dashboard_page.dart';
 import 'pages/disposal_points/disposal_locations_page.dart';
 import 'pages/live_gps/live_monitoring_page.dart';
@@ -22,23 +23,73 @@ import 'widgets/top_navigation.dart';
 
 /// Root Material 3 application widget for the Panchayat Admin Portal.
 class PanchayatAdminApp extends StatefulWidget {
-  const PanchayatAdminApp({super.key});
+  const PanchayatAdminApp({super.key, this.store});
+
+  final PanchayatAdminStore? store;
 
   @override
   State<PanchayatAdminApp> createState() => _PanchayatAdminAppState();
 }
 
 class _PanchayatAdminAppState extends State<PanchayatAdminApp> {
-  final PanchayatAdminStore _store = PanchayatAdminStore();
+  late final PanchayatAdminStore _store;
+  late final bool _ownsStore;
+
+  @override
+  void initState() {
+    super.initState();
+    _ownsStore = widget.store == null;
+    _store = widget.store ?? PanchayatAdminStore();
+  }
+
+  @override
+  void dispose() {
+    if (_ownsStore) {
+      _store.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: AppConstants.appName,
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.lightTheme(),
+      home: AnimatedBuilder(
+        animation: _store,
+        builder: (context, _) {
+          if (!_store.isSignedIn) {
+            return AdminLoginPage(store: _store);
+          }
+          return PanchayatAdminShell(store: _store);
+        },
+      ),
+    );
+  }
+}
+
+/// Reusable authenticated shell for Panchayat Admin (used standalone or inside Web Gate).
+class PanchayatAdminShell extends StatefulWidget {
+  const PanchayatAdminShell({
+    super.key,
+    required this.store,
+    this.onLoggedOut,
+  });
+
+  final PanchayatAdminStore store;
+  final Future<void> Function()? onLoggedOut;
+
+  @override
+  State<PanchayatAdminShell> createState() => _PanchayatAdminShellState();
+}
+
+class _PanchayatAdminShellState extends State<PanchayatAdminShell> {
   AppRoute _selectedRoute = AppRoute.dashboard;
   String _quickSearchQuery = '';
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
-  @override
-  void dispose() {
-    _store.dispose();
-    super.dispose();
-  }
+  PanchayatAdminStore get _store => widget.store;
 
   void _navigateTo(AppRoute route, {String searchQuery = ''}) {
     setState(() {
@@ -66,13 +117,12 @@ class _PanchayatAdminAppState extends State<PanchayatAdminApp> {
       confirmLabel: 'Logout',
     );
     if (ok && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-              'Demo session ended. Real sign-out will use Supabase Auth once connected.'),
-        ),
-      );
-      _navigateTo(AppRoute.dashboard);
+      await _store.signOut();
+      if (widget.onLoggedOut != null) {
+        await widget.onLoggedOut!();
+      } else if (mounted) {
+        _navigateTo(AppRoute.dashboard);
+      }
     }
   }
 
@@ -108,60 +158,55 @@ class _PanchayatAdminAppState extends State<PanchayatAdminApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: AppConstants.appName,
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.lightTheme(),
-      home: AnimatedBuilder(
-        animation: _store,
-        builder: (context, _) {
-          final isDesktop =
-              MediaQuery.of(context).size.width >= AppConstants.desktopBreakpoint;
+    return AnimatedBuilder(
+      animation: _store,
+      builder: (context, _) {
+        final isDesktop =
+            MediaQuery.of(context).size.width >= AppConstants.desktopBreakpoint;
 
-          final sidebar = AdminSidebar(
-            selectedRoute: _selectedRoute,
-            onSelectRoute: (r) => _navigateTo(r),
-            activeAlertCount: _store.activeAlertsCount,
-            pendingVerificationCount: _store.pendingVerificationCount,
-            isDrawer: !isDesktop,
-          );
+        final sidebar = AdminSidebar(
+          selectedRoute: _selectedRoute,
+          onSelectRoute: (r) => _navigateTo(r),
+          activeAlertCount: _store.activeAlertsCount,
+          pendingVerificationCount: _store.pendingVerificationCount,
+          isDrawer: !isDesktop,
+        );
 
-          return Scaffold(
-            key: _scaffoldKey,
-            drawer: isDesktop ? null : Drawer(child: sidebar),
-            body: Row(
-              children: [
-                if (isDesktop) sidebar,
-                Expanded(
-                  child: Column(
-                    children: [
-                      TopNavigationBar(
-                        pageTitle: _selectedRoute.title,
-                        panchayatName: _store.panchayatName,
-                        adminName: _store.adminName,
-                        activeAlertCount: _store.activeAlertsCount,
-                        showMenuButton: !isDesktop,
-                        onOpenDrawer: () =>
-                            _scaffoldKey.currentState?.openDrawer(),
-                        onSearchSubmitted: _handleQuickSearch,
-                        onOpenAlerts: () => _navigateTo(AppRoute.alerts),
-                        onOpenSettings: () => _navigateTo(AppRoute.settings),
-                        onLogout: () => _handleLogout(context),
+        return Scaffold(
+          key: _scaffoldKey,
+          drawer: isDesktop ? null : Drawer(child: sidebar),
+          body: Row(
+            children: [
+              if (isDesktop) sidebar,
+              Expanded(
+                child: Column(
+                  children: [
+                    TopNavigationBar(
+                      pageTitle: _selectedRoute.title,
+                      panchayatName: _store.panchayatName,
+                      adminName: _store.adminName,
+                      activeAlertCount: _store.activeAlertsCount,
+                      showMenuButton: !isDesktop,
+                      onOpenDrawer: () =>
+                          _scaffoldKey.currentState?.openDrawer(),
+                      onSearchSubmitted: _handleQuickSearch,
+                      onOpenAlerts: () => _navigateTo(AppRoute.alerts),
+                      onOpenSettings: () => _navigateTo(AppRoute.settings),
+                      onLogout: () => _handleLogout(context),
+                    ),
+                    Expanded(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.all(AppConstants.pagePadding),
+                        child: _buildActivePage(),
                       ),
-                      Expanded(
-                        child: SingleChildScrollView(
-                          padding: const EdgeInsets.all(AppConstants.pagePadding),
-                          child: _buildActivePage(),
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          );
-        },
-      ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

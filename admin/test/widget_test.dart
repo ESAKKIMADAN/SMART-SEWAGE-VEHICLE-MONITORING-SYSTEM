@@ -1,30 +1,83 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
-
-import 'package:panchayat_admin/main.dart';
+import 'package:panchayat_admin/app.dart';
+import 'package:panchayat_admin/models/trip_model.dart';
+import 'package:panchayat_admin/models/vehicle_model.dart';
+import 'package:panchayat_admin/services/panchayat_admin_store.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+  test('VehicleModel & TripModel serialize identically to Driver/Supabase schema', () {
+    final now = DateTime(2026, 12, 3, 10, 0);
+    final vehicle = VehicleModel(
+      id: 'veh-01',
+      panchayatId: 'chengalpattu-panchayat-01',
+      registrationNumber: 'TN-19-SV-1042',
+      vehicleType: 'Vacuum Suction Tanker',
+      capacityLitres: 6000,
+      ownerId: 'own-01',
+      ownerName: 'K. Murugan',
+      ownerPhone: '+91 98400 77889',
+      ownerEmail: 'chengalpattu.fleet@gmail.com',
+      assignedDriverId: 'drv-01',
+      assignedDriverName: 'Madan Kumar',
+      insuranceExpiry: now,
+      fitnessExpiry: now,
+      status: VehicleStatus.assigned,
+      lastKnownLat: 12.6995,
+      lastKnownLng: 79.9685,
+    );
+    final vRound = VehicleModel.fromJson(vehicle.toJson());
+    expect(vRound.ownerPhone, '+91 98400 77889');
+    expect(vRound.ownerEmail, 'chengalpattu.fleet@gmail.com');
+    expect(vRound.registrationNumber, 'TN-19-SV-1042');
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+    final trip = TripModel(
+      id: 'trip-01',
+      panchayatId: 'chengalpattu-panchayat-01',
+      tripCode: 'TRP-CGL-101',
+      vehicleId: 'veh-01',
+      vehicleNumber: 'TN-19-SV-1042',
+      driverId: 'drv-01',
+      driverName: 'Madan Kumar',
+      collectionLocation: 'Ward 4, Chengalpattu',
+      collectionLat: 12.6921,
+      collectionLng: 79.9760,
+      disposalLocationId: 'disp-01',
+      disposalLocationName: 'Chengalpattu FSTP & STP Plant',
+      scheduledAt: now,
+      status: TripStatus.completed,
+      instructions: 'Dispose inside geofence.',
+      progressPercent: 100,
+      disposalPhotoUrl: 'live-scanner://TN-19-SV-1042/1234',
+      mlVerified: true,
+      mlLabels: 'Sewage Tanker Vehicle (91%)',
+      mlConfidence: 0.91,
+    );
+    final tRound = TripModel.fromJson(trip.toJson());
+    expect(tRound.collectionLat, 12.6921);
+    expect(tRound.mlVerified, isTrue);
+    expect(tRound.disposalPhotoUrl, 'live-scanner://TN-19-SV-1042/1234');
+  });
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  testWidgets('Panchayat Admin Demo sign-in loads aligned Chengalpattu fleet',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final store = PanchayatAdminStore();
+    await tester.pumpWidget(PanchayatAdminApp(store: store));
+    expect(find.text('Enter Demo Portal'), findsOneWidget);
+
+    await tester.tap(find.text('Enter Demo Portal'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('TN-19-SV-1042'), findsWidgets);
+    expect(find.textContaining('TRP-CGL-101'), findsWidgets);
   });
 }

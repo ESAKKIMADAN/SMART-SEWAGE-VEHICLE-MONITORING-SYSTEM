@@ -21,7 +21,7 @@ Nothing in the other folders was changed. Only `super_admin/` and this file were
 |---|---|---|---|---|
 | Super Admin | Aarya | `Aarya` | **Built here** | Empty folder skeleton on `main`; now a full app |
 | Admin (Panchayat) | Santhosh | `Santhosh` | Pushed, UI-only | Flutter pages for dashboard, vehicles, owners, drivers, disposal points, assignments, live GPS, trips, photos, alerts, reports, settings. Uses an **in-memory demo store**. No Supabase calls. No `pubspec.yaml`. |
-| Driver | Madan | `Madan` | Pushed, working app | Android/web app with login (plate scan + PIN), trip workflow, GPS tracking, offline sync, photo + ML check. Includes the **real Supabase schema** (`driver/supabase/schema.sql`). |
+| Vehicle App | Madan | `Madan` | Pushed, working app | Android/web app with login (plate scan + PIN), trip workflow, GPS tracking, offline sync, photo + ML check. Includes the **real Supabase schema** (`vehicle/supabase/schema.sql`). |
 | Vehicle | – | `main` | Empty skeleton | Folders only |
 | Shared | – | `main` | Empty skeleton | Folders only |
 
@@ -78,7 +78,7 @@ After `flutter create`, delete the generated `test/widget_test.dart` (it refers 
 
 **Database setup (in this order), in the Supabase SQL Editor:**
 
-1. `driver/supabase/schema.sql` (Madan's file)
+1. `vehicle/supabase/schema.sql` (Madan's file)
 2. `super_admin/supabase/super_admin_policies.sql`
 3. Supabase → Authentication → create your user, then run the `insert into public.app_profiles ...` line at the bottom of the policies file with that user's id.
 

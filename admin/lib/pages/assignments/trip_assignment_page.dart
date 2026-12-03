@@ -191,13 +191,32 @@ class _TripAssignmentPageState extends State<TripAssignmentPage> {
 
   Future<void> _openAssignmentForm(BuildContext context,
       {TripModel? existing}) async {
+    if (widget.store.vehicles.isEmpty ||
+        widget.store.drivers.isEmpty ||
+        widget.store.disposalLocations.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Add at least one Vehicle, Driver, and Disposal Point before assigning a trip.',
+          ),
+        ),
+      );
+      return;
+    }
+
     final formKey = GlobalKey<FormState>();
     final tripCodeCtrl = TextEditingController(
       text: existing?.tripCode ??
-          'TRP-2026-${1041 + widget.store.trips.length}',
+          'TRP-CGL-${105 + widget.store.trips.length}',
     );
     final collectionCtrl =
         TextEditingController(text: existing?.collectionLocation ?? '');
+    final collectionLatCtrl = TextEditingController(
+      text: (existing?.collectionLat ?? 12.6921).toStringAsFixed(4),
+    );
+    final collectionLngCtrl = TextEditingController(
+      text: (existing?.collectionLng ?? 79.9760).toStringAsFixed(4),
+    );
     final instCtrl = TextEditingController(
         text: existing?.instructions ??
             'Collect septage and dispose only at assigned FSTP.');
@@ -305,6 +324,30 @@ class _TripAssignmentPageState extends State<TripAssignmentPage> {
                       validator: (v) => (v == null || v.trim().isEmpty)
                           ? 'Collection location is required'
                           : null,
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextFormField(
+                            controller: collectionLatCtrl,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(
+                              labelText: 'Client Latitude (Geofence)',
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: TextFormField(
+                            controller: collectionLngCtrl,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(
+                              labelText: 'Client Longitude (Geofence)',
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 12),
                     DropdownButtonFormField<String>(
@@ -421,6 +464,8 @@ class _TripAssignmentPageState extends State<TripAssignmentPage> {
                   driverId: driver.id,
                   driverName: driver.name,
                   collectionLocation: collectionCtrl.text.trim(),
+                  collectionLat: double.tryParse(collectionLatCtrl.text.trim()),
+                  collectionLng: double.tryParse(collectionLngCtrl.text.trim()),
                   disposalLocationId: disp.id,
                   disposalLocationName: disp.name,
                   scheduledAt: dt,

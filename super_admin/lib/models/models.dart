@@ -1,4 +1,4 @@
-// Models mirror the Supabase tables created by driver/supabase/schema.sql.
+// Models mirror the Supabase tables created by vehicle/supabase/schema.sql.
 // Enum values are stored by the driver app as the enum `.name` (e.g. "inTransit").
 
 T _byName<T extends Enum>(List<T> values, Object? raw, T fallback) {
@@ -217,6 +217,8 @@ class Trip {
     this.photoLat,
     this.photoLng,
     this.mlVerified = false,
+    this.mlLabels = '',
+    this.mlConfidence = 0,
     this.verification = Verification.pending,
     this.verificationRemarks = '',
   });
@@ -234,16 +236,19 @@ class Trip {
   final TripStatus status;
   final int progressPercent;
 
-  /// Storage path inside the private disposal-photos bucket (not a public URL).
+  /// Storage path inside disposal-photos bucket OR `live-scanner://...` token.
   final String? disposalPhotoPath;
   final DateTime? photoTimestamp;
   final double? photoLat;
   final double? photoLng;
   final bool mlVerified;
+  final String mlLabels;
+  final double mlConfidence;
   final Verification verification;
   final String verificationRemarks;
 
-  bool get hasPhoto => disposalPhotoPath != null && disposalPhotoPath!.isNotEmpty;
+  bool get hasPhoto =>
+      (disposalPhotoPath != null && disposalPhotoPath!.isNotEmpty) || mlVerified;
 
   factory Trip.fromMap(Map<String, dynamic> m) => Trip(
         id: m['id'] as String,
@@ -263,6 +268,8 @@ class Trip {
         photoLat: _dbl(m['photo_lat']),
         photoLng: _dbl(m['photo_lng']),
         mlVerified: (m['ml_verified'] ?? false) as bool,
+        mlLabels: (m['ml_labels'] ?? '') as String,
+        mlConfidence: _dbl(m['ml_confidence']) ?? 0,
         verification: _byName(Verification.values, m['verification_status'], Verification.pending),
         verificationRemarks: (m['verification_remarks'] ?? '') as String,
       );

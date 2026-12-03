@@ -70,7 +70,7 @@ class _AppShellState extends State<AppShell> {
           },
         );
         return Scaffold(
-        drawer: wide ? null : Drawer(backgroundColor: AppTheme.navy, child: nav),
+        drawer: wide ? null : Drawer(backgroundColor: Colors.white, child: nav),
         appBar: AppBar(
           backgroundColor: Colors.white,
           surfaceTintColor: Colors.transparent,
@@ -104,7 +104,17 @@ class _AppShellState extends State<AppShell> {
           ],
         ),
         body: Row(children: [
-          if (wide) SizedBox(width: 240, child: Material(color: AppTheme.navy, child: nav)),
+          if (wide)
+            SizedBox(
+              width: 240,
+              child: Material(
+                color: Colors.white,
+                shape: const Border(
+                  right: BorderSide(color: AppTheme.border),
+                ),
+                child: nav,
+              ),
+            ),
           Expanded(child: _body(store)),
         ]),
         );
@@ -162,27 +172,79 @@ class _Sidebar extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SafeArea(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(20, 24, 20, 20),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('SSVMS',
-                  style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
-              SizedBox(height: 2),
-              Text('COLLECTOR OFFICE',
-                  style: TextStyle(color: Colors.white60, fontSize: 11, letterSpacing: 1)),
+          Container(
+            padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              border: Border(bottom: BorderSide(color: AppTheme.border)),
+            ),
+            child: Row(children: [
+              Container(
+                width: 40,
+                height: 40,
+                padding: const EdgeInsets.all(5),
+                decoration: BoxDecoration(
+                  color: AppTheme.lightGreenCard,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppTheme.lightGreenBorder),
+                ),
+                child: Image.asset(
+                  'assets/images/tn_logo.png',
+                  package: 'super_admin',
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, _, _) => const Icon(
+                    Icons.account_balance_outlined,
+                    color: AppTheme.logoGreen,
+                    size: 22,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('SSVMS',
+                      style: TextStyle(
+                        color: AppTheme.blackText,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                      )),
+                  SizedBox(height: 2),
+                  Text('COLLECTOR OFFICE',
+                      style: TextStyle(
+                        color: AppTheme.logoGreen,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.8,
+                      )),
+                ]),
+              ),
             ]),
           ),
+          const SizedBox(height: 8),
           for (final s in Section.values)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
               child: ListTile(
                 dense: true,
                 selected: s == selected,
-                selectedTileColor: AppTheme.navyHighlight,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                leading: Icon(s.icon, color: s == selected ? Colors.white : Colors.white60),
-                title: Text(s.label,
-                    style: TextStyle(color: s == selected ? Colors.white : Colors.white70)),
+                selectedTileColor: AppTheme.lightGreenCard,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(24),
+                  side: s == selected
+                      ? const BorderSide(color: AppTheme.lightGreenBorder)
+                      : BorderSide.none,
+                ),
+                leading: Icon(
+                  s.icon,
+                  color: s == selected ? AppTheme.logoGreen : AppTheme.subtleLabel,
+                ),
+                title: Text(
+                  s.label,
+                  style: TextStyle(
+                    color: s == selected ? AppTheme.blackText : AppTheme.subtleLabel,
+                    fontWeight: s == selected ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
                 trailing: s == Section.alerts && alertCount > 0
                     ? CircleAvatar(
                         radius: 11,

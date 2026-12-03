@@ -567,34 +567,40 @@ class _TripStatisticsCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Trip Statistics (Sample Data)',
-                    style:
-                        TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
-                  ),
-                  SizedBox(height: 2),
-                  Text(
-                    'Completed sewage collection & disposal trips',
-                    style:
-                        TextStyle(fontSize: 12, color: AppTheme.textSecondary),
-                  ),
-                ],
-              ),
-              SegmentedButton<bool>(
-                segments: const [
-                  ButtonSegment(value: false, label: Text('Daily')),
-                  ButtonSegment(value: true, label: Text('Weekly')),
-                ],
-                selected: {showWeekly},
-                onSelectionChanged: (set) => onToggle(set.first),
-              ),
-            ],
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
+              runSpacing: 10,
+              children: [
+                const Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Trip Statistics (Sample Data)',
+                      style:
+                          TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      'Completed sewage collection & disposal trips',
+                      style:
+                          TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                    ),
+                  ],
+                ),
+                SegmentedButton<bool>(
+                  segments: const [
+                    ButtonSegment(value: false, label: Text('Daily')),
+                    ButtonSegment(value: true, label: Text('Weekly')),
+                  ],
+                  selected: {showWeekly},
+                  onSelectionChanged: (set) => onToggle(set.first),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 18),
           SizedBox(

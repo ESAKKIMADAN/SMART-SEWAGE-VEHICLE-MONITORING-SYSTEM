@@ -5,9 +5,13 @@ import '../models/models.dart';
 import 'repository.dart';
 
 class SupabaseRepository implements SuperAdminRepository {
+  SupabaseRepository({String initialLabel = ''}) : _label = initialLabel;
+
   SupabaseClient get _db => Supabase.instance.client;
 
-  String _label = '';
+  String _label;
+
+  void setUserLabel(String label) => _label = label;
 
   @override
   bool get isDemo => false;
@@ -95,6 +99,11 @@ class SupabaseRepository implements SuperAdminRepository {
 
   @override
   Future<String?> photoUrl(String storagePath) async {
+    if (storagePath.isEmpty ||
+        storagePath.startsWith('live-scanner://') ||
+        storagePath.startsWith('offline-pending://')) {
+      return null;
+    }
     try {
       return await _db.storage.from(AppConfig.photoBucket).createSignedUrl(storagePath, 300);
     } catch (_) {
@@ -105,7 +114,7 @@ class SupabaseRepository implements SuperAdminRepository {
   @override
   void Function() listenForChanges(void Function() onChange) {
     final channel = _db.channel('super-admin-live');
-    for (final table in const ['vehicles', 'alerts', 'trips']) {
+    for (final table in const ['panchayats', 'vehicles', 'alerts', 'trips', 'drivers']) {
       channel.onPostgresChanges(
         event: PostgresChangeEvent.all,
         schema: 'public',

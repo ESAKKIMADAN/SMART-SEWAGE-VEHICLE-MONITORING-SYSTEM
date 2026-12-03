@@ -119,39 +119,62 @@ class _TripDialog extends StatelessWidget {
               const Text('Disposal photo', style: TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
               if (!trip.hasPhoto)
-                const Text('No photo uploaded.', style: TextStyle(color: AppTheme.slate))
+                const Text('No verification proof recorded.', style: TextStyle(color: AppTheme.slate))
               else ...[
-                _row('Taken at', fmtDateTime(trip.photoTimestamp)),
+                _row('Verified at', fmtDateTime(trip.photoTimestamp)),
                 _row('Location', trip.photoLat == null
                     ? '—'
                     : '${trip.photoLat!.toStringAsFixed(5)}, ${trip.photoLng!.toStringAsFixed(5)}'),
-                _row('Auto check', trip.mlVerified ? 'Tanker detected' : 'Not verified'),
+                _row('Auto check', trip.mlVerified ? 'Tanker + Plate Verified' : 'Not verified'),
+                if (trip.mlLabels.isNotEmpty) _row('ML Labels', trip.mlLabels),
                 _row('Admin review', trip.verification.label),
                 if (trip.verificationRemarks.isNotEmpty) _row('Remarks', trip.verificationRemarks),
                 const SizedBox(height: 8),
-                FutureBuilder<String?>(
-                  future: trip.disposalPhotoPath!.startsWith('http')
-                      ? Future.value(trip.disposalPhotoPath)
-                      : store.repo.photoUrl(trip.disposalPhotoPath!),
-                  builder: (context, snap) {
-                    if (snap.connectionState != ConnectionState.done) {
-                      return const SizedBox(height: 120, child: Center(child: CircularProgressIndicator()));
-                    }
-                    final url = snap.data;
-                    if (url == null) {
-                      return const Text('Photo preview unavailable.', style: TextStyle(color: AppTheme.slate));
-                    }
-                    return ClipRRect(
+                if ((trip.disposalPhotoPath ?? '').startsWith('live-scanner://'))
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: AppTheme.greenBg,
                       borderRadius: BorderRadius.circular(8),
-                      child: Image.network(
-                        url,
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, __, ___) =>
-                            const Text('Could not load photo.', style: TextStyle(color: AppTheme.red)),
-                      ),
-                    );
-                  },
-                ),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.qr_code_scanner, color: AppTheme.green),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Verified via Live Camera ML + Plate Scanner (${trip.vehicleNumber}) inside disposal geofence.',
+                            style: const TextStyle(color: AppTheme.green, fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  FutureBuilder<String?>(
+                    future: trip.disposalPhotoPath!.startsWith('http')
+                        ? Future.value(trip.disposalPhotoPath)
+                        : store.repo.photoUrl(trip.disposalPhotoPath!),
+                    builder: (context, snap) {
+                      if (snap.connectionState != ConnectionState.done) {
+                        return const SizedBox(height: 120, child: Center(child: CircularProgressIndicator()));
+                      }
+                      final url = snap.data;
+                      if (url == null) {
+                        return const Text('Photo preview unavailable.', style: TextStyle(color: AppTheme.slate));
+                      }
+                      return ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: Image.network(
+                          url,
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, __, ___) =>
+                              const Text('Could not load photo.', style: TextStyle(color: AppTheme.red)),
+                        ),
+                      );
+                    },
+                  ),
               ],
             ]),
           ),

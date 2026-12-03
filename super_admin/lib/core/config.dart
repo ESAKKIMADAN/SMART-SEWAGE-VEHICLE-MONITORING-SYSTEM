@@ -1,6 +1,8 @@
-/// Build-time configuration. Pass with:
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Build-time & runtime configuration. Pass with:
 /// flutter run -d chrome --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=...
-/// Without both values the app runs in demo mode with sample data.
+/// or configure directly on the login screen (stored in SharedPreferences).
 class AppConfig {
   AppConfig._();
 
@@ -9,6 +11,28 @@ class AppConfig {
 
   static const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
   static const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+
+  static const _prefUrl = 'super_admin_supabase_url';
+  static const _prefKey = 'super_admin_supabase_key';
+
+  static ({String url, String anonKey}) loadSaved(SharedPreferences prefs) {
+    final savedUrl = prefs.getString(_prefUrl);
+    final savedKey = prefs.getString(_prefKey);
+    return (
+      url: (savedUrl != null && savedUrl.isNotEmpty) ? savedUrl : supabaseUrl,
+      anonKey:
+          (savedKey != null && savedKey.isNotEmpty) ? savedKey : supabaseAnonKey,
+    );
+  }
+
+  static Future<void> saveCredentials(
+    SharedPreferences prefs, {
+    required String url,
+    required String anonKey,
+  }) async {
+    await prefs.setString(_prefUrl, url.trim());
+    await prefs.setString(_prefKey, anonKey.trim());
+  }
 
   static bool get hasSupabase =>
       supabaseUrl.trim().isNotEmpty && supabaseAnonKey.trim().isNotEmpty;

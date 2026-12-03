@@ -5,27 +5,22 @@ import '../models/owner_model.dart';
 import '../models/trip_model.dart';
 import '../models/vehicle_model.dart';
 
-/// Realistic local demonstration dataset for initial UI development.
-/// Includes 40 vehicles, 10 owners, 32 drivers, 5 authorised disposal points,
-/// 24 trips, and 12 alerts.
+/// Unified demonstration dataset aligned with Driver APK (`TN-19-SV-1042`,
+/// `Madan Kumar`, `TRP-CGL-101`, `Chengalpattu FSTP & STP Plant`) and
+/// Super Admin overview.
 class DemoData {
   DemoData._();
 
   static const List<String> _ownerNames = [
-    'Murugan Sanitation Services',
-    'Maraimalai Nagar CleanFleet (Sample)',
+    'K. Murugan (Chengalpattu Fleet)',
+    'Maraimalai Nagar CleanFleet',
     'Sri Lakshmi Septic Tankers',
-    'Maraimalai Nagar Enviro Care (Sample)',
-    'Chengalpattu Vacuum Tankers (Sample)',
+    'Chengalpattu Enviro Care',
     'Bharath Civic Solutions',
-    'Velavan Waste Logistics',
-    'Kaveri Sanitation & Co',
-    'Pandian Eco Tankers',
-    'Aravind Civic Fleet',
   ];
 
   static const List<String> _driverNames = [
-    'Karthik Raja',
+    'Madan Kumar',
     'Senthil Nathan',
     'Muthu Kumar',
     'Vigneshwaran S',
@@ -35,142 +30,157 @@ class DemoData {
     'Dinesh Vel',
     'Saravanan M',
     'Suresh Kannan',
-    'Balaji K',
-    'Manikandan P',
-    'Ganesan R',
-    'Selvamani T',
-    'Thangapandi V',
-    'Jeyakumar N',
-    'Anandhan S',
-    'Kannan M',
-    'Rajeshwaran D',
-    'Pandi Durai',
-    'Elango R',
-    'Subramanian K',
-    'Vinoth Kumar',
-    'Maheshwaran B',
-    'Nagarajan C',
-    'Perumal S',
-    'Kalimuthu A',
-    'Harishankar L',
-    'Sakthivel G',
-    'Deepak Raj',
-    'Yuvaraj M',
-    'Govindhan R',
   ];
 
   static const List<String> _collectionZones = [
-    'Service Zone 1 - Maraimalai Nagar Central',
-    'Service Zone 2 - Maraimalai Nagar East',
-    'Service Zone 3 - Maraimalai Nagar West',
+    'Ward 4 Old Bus Stand Septic Tank, Chengalpattu',
+    'Singaperumal Koil Public Toilet Block',
+    'Chengalpattu Government Hospital Quarter',
     'Service Zone 4 - Kattankulathur Road',
     'Service Zone 5 - Potheri Approach',
     'Service Zone 6 - Guduvancheri Approach',
-    'Service Zone 7 - Singaperumal Koil Road',
-    'Service Zone 8 - NH-32 Service Area',
-    'Service Zone 9 - Railway Station Area',
-    'Service Zone 10 - Industrial Area',
-    'Service Zone 11 - Kattankulathur',
-    'Service Zone 12 - Nearby Service Area',
   ];
 
   static List<OwnerModel> buildOwners(String panchayatId) {
     return List.generate(_ownerNames.length, (i) {
+      if (i == 0) {
+        return OwnerModel(
+          id: 'own-01',
+          panchayatId: panchayatId,
+          name: _ownerNames[0],
+          mobileNumber: '+91 98400 77889',
+          email: 'chengalpattu.fleet@gmail.com',
+          address: 'G.S.T. Road, Chengalpattu',
+          registrationDetails: 'TN-CGL-REG-2025-101',
+          isActive: true,
+        );
+      }
       final num = i + 1;
       return OwnerModel(
-        id: 'own-${num.toString().padLeft(3, '0')}',
+        id: 'own-0$num',
         panchayatId: panchayatId,
         name: _ownerNames[i],
         mobileNumber: '+91 98421 ${10100 + i * 37}',
-        email: 'contact$num@sanitationfleet.example',
+        email: 'owner$num@chengalpattu.gov.in',
         address: 'Maraimalai Nagar service area, Chengalpattu',
-        registrationDetails: 'TN-PANCH-REG-2024-${100 + num}',
-        isActive: i != 9,
+        registrationDetails: 'TN-PANCH-REG-2025-${100 + num}',
+        isActive: true,
       );
     });
   }
 
   static List<DriverModel> buildDrivers(String panchayatId) {
-    final now = DateTime(2026, 11, 30);
+    final now = DateTime.now();
     return List.generate(_driverNames.length, (i) {
-      final num = i + 1;
-      final DriverEmploymentStatus empStatus;
-      if (i < 26) {
-        empStatus = DriverEmploymentStatus.active;
-      } else if (i < 29) {
-        empStatus = DriverEmploymentStatus.onLeave;
-      } else if (i == 29) {
-        empStatus = DriverEmploymentStatus.suspended;
-      } else {
-        empStatus = DriverEmploymentStatus.inactive;
+      if (i == 0) {
+        return DriverModel(
+          id: 'drv-01',
+          panchayatId: panchayatId,
+          name: 'Madan Kumar',
+          mobileNumber: '+91 98400 11223',
+          email: 'madan.driver@chengalpattu.gov.in',
+          licenceNumber: 'TN19-2019004512',
+          licenceExpiry: now.add(const Duration(days: 420)),
+          loginPin: '1234',
+          assignedVehicleId: 'veh-01',
+          assignedVehicleNumber: 'TN-19-SV-1042',
+          employmentStatus: DriverEmploymentStatus.active,
+        );
       }
-
-      final hasVehicle = i < 28;
-      final vehicleNumber = hasVehicle
-          ? 'TN-19-SV-${(1001 + i).toString().padLeft(4, '0')}'
-          : null;
+      final num = i + 1;
+      final empStatus = i == 8
+          ? DriverEmploymentStatus.onLeave
+          : (i == 9
+              ? DriverEmploymentStatus.inactive
+              : DriverEmploymentStatus.active);
+      final hasVehicle = i < 8;
+      final reg = 'TN-19-SV-${(1042 + i).toString().padLeft(4, '0')}';
 
       return DriverModel(
-        id: 'drv-${num.toString().padLeft(3, '0')}',
+        id: 'drv-${num.toString().padLeft(2, '0')}',
         panchayatId: panchayatId,
         name: _driverNames[i],
         mobileNumber: '+91 97890 ${20100 + i * 41}',
-        email: 'driver$num@maraimalainagar.example',
-        licenceNumber: 'TN19 201900${1200 + i}',
-        licenceExpiry: now.add(Duration(days: 60 + i * 25)),
+        email: 'driver$num@chengalpattu.gov.in',
+        licenceNumber: 'TN19-202000${1200 + i}',
+        licenceExpiry: now.add(Duration(days: 90 + i * 25)),
+        loginPin: '1234',
         assignedVehicleId:
-            hasVehicle ? 'veh-${num.toString().padLeft(3, '0')}' : null,
-        assignedVehicleNumber: vehicleNumber,
+            hasVehicle ? 'veh-${num.toString().padLeft(2, '0')}' : null,
+        assignedVehicleNumber: hasVehicle ? reg : null,
         employmentStatus: empStatus,
       );
     });
   }
 
   static List<VehicleModel> buildVehicles(String panchayatId) {
-    final now = DateTime(2026, 11, 30, 22, 45);
+    final now = DateTime.now();
     const vehicleTypes = [
       'Vacuum Suction Tanker',
       'Heavy Desludging Truck',
       'Mini Septic Tanker',
       'Jetting & Suction Unit',
     ];
-    const capacities = [5000, 8000, 3000, 6000];
+    const capacities = [6000, 8000, 3000, 5000];
 
-    return List.generate(40, (i) {
+    return List.generate(12, (i) {
+      if (i == 0) {
+        return VehicleModel(
+          id: 'veh-01',
+          panchayatId: panchayatId,
+          registrationNumber: 'TN-19-SV-1042',
+          vehicleType: 'Vacuum Suction Tanker',
+          capacityLitres: 6000,
+          ownerId: 'own-01',
+          ownerName: 'K. Murugan (Chengalpattu Fleet)',
+          ownerPhone: '+91 98400 77889',
+          ownerEmail: 'chengalpattu.fleet@gmail.com',
+          assignedDriverId: 'drv-01',
+          assignedDriverName: 'Madan Kumar',
+          insuranceExpiry: now.add(const Duration(days: 95)),
+          fitnessExpiry: now.add(const Duration(days: 22)),
+          status: VehicleStatus.assigned,
+          lastKnownLat: 12.6995,
+          lastKnownLng: 79.9685,
+          lastLocationUpdate: now.subtract(const Duration(minutes: 2)),
+        );
+      }
+
       final num = i + 1;
       final ownerIndex = i % _ownerNames.length;
-      final hasDriver = i < 28;
-
+      final hasDriver = i < 8;
       final VehicleStatus status;
-      if (i < 16) {
-        status = VehicleStatus.available;
-      } else if (i < 22) {
-        status = VehicleStatus.assigned;
-      } else if (i < 31) {
+      if (i < 4) {
         status = VehicleStatus.onTrip;
-      } else if (i < 36) {
+      } else if (i < 8) {
+        status = VehicleStatus.assigned;
+      } else if (i < 10) {
+        status = VehicleStatus.available;
+      } else if (i == 10) {
         status = VehicleStatus.maintenance;
       } else {
         status = VehicleStatus.inactive;
       }
 
       return VehicleModel(
-        id: 'veh-${num.toString().padLeft(3, '0')}',
+        id: 'veh-${num.toString().padLeft(2, '0')}',
         panchayatId: panchayatId,
-        registrationNumber: 'TN-19-SV-${(1001 + i).toString().padLeft(4, '0')}',
+        registrationNumber: 'TN-19-SV-${(1042 + i).toString().padLeft(4, '0')}',
         vehicleType: vehicleTypes[i % vehicleTypes.length],
         capacityLitres: capacities[i % capacities.length],
-        ownerId: 'own-${(ownerIndex + 1).toString().padLeft(3, '0')}',
+        ownerId: 'own-0${ownerIndex + 1}',
         ownerName: _ownerNames[ownerIndex],
+        ownerPhone: '+91 98421 ${10100 + ownerIndex * 37}',
+        ownerEmail: 'owner${ownerIndex + 1}@chengalpattu.gov.in',
         assignedDriverId:
-            hasDriver ? 'drv-${num.toString().padLeft(3, '0')}' : null,
+            hasDriver ? 'drv-${num.toString().padLeft(2, '0')}' : null,
         assignedDriverName: hasDriver ? _driverNames[i] : null,
-        insuranceExpiry: now.add(Duration(days: 30 + (i * 17) % 365)),
-        fitnessExpiry: now.add(Duration(days: 15 + (i * 23) % 365)),
+        insuranceExpiry: now.add(Duration(days: 40 + (i * 17) % 300)),
+        fitnessExpiry: now.add(Duration(days: 20 + (i * 23) % 300)),
         status: status,
-        lastKnownLat: i == 22 ? 12.8004 : 12.7900 + (i % 8) * 0.0035,
-        lastKnownLng: i == 22 ? 80.0234 : 80.0200 + (i % 7) * 0.0038,
-        lastLocationUpdate: now.subtract(Duration(minutes: (i * 3) % 45)),
+        lastKnownLat: 12.6900 + (i % 5) * 0.015,
+        lastKnownLng: 79.9760 + (i % 4) * 0.009,
+        lastLocationUpdate: now.subtract(Duration(minutes: i * 3)),
       );
     });
   }
@@ -179,267 +189,193 @@ class DemoData {
       String panchayatId) {
     return [
       DisposalLocationModel(
-        id: 'disp-001',
+        id: 'disp-01',
         panchayatId: panchayatId,
-        name: 'Sample Disposal Site - Maraimalai Nagar Central',
-        address: 'Illustrative service-area location, Maraimalai Nagar',
-        latitude: 12.8000,
-        longitude: 80.0230,
-        geofenceRadiusMeters: 150,
-        contactPerson: 'Sample Site Contact',
-        contactNumber: 'Not configured',
-        isOperational: true,
-        instructions:
-            'Sample site only. Confirm the authorised facility and operating instructions before use.',
-      ),
-      DisposalLocationModel(
-        id: 'disp-002',
-        panchayatId: panchayatId,
-        name: 'Sample Disposal Site - Kattankulathur Road',
-        address: 'Illustrative nearby service-area location, Chengalpattu',
-        latitude: 12.8080,
-        longitude: 80.0360,
+        name: 'Chengalpattu FSTP & STP Plant',
+        address: 'G.S.T. Road Treatment Zone, Chengalpattu',
+        latitude: 12.6819,
+        longitude: 79.9888,
         geofenceRadiusMeters: 200,
-        contactPerson: 'Sample Site Contact',
-        contactNumber: 'Not configured',
+        contactPerson: 'S. Arumugam',
+        contactNumber: '+91 94431 11220',
         isOperational: true,
-        instructions:
-            'Sample site only. Confirm authorisation and operator requirements before use.',
+        instructions: 'Enter through Gate 2 and scan vehicle inside plant geofence.',
       ),
       DisposalLocationModel(
-        id: 'disp-003',
+        id: 'disp-02',
         panchayatId: panchayatId,
-        name: 'Sample Disposal Site - Potheri Approach',
-        address: 'Illustrative nearby service-area location, Chengalpattu',
-        latitude: 12.7850,
-        longitude: 80.0350,
-        geofenceRadiusMeters: 120,
-        contactPerson: 'Sample Site Contact',
-        contactNumber: 'Not configured',
-        isOperational: true,
-        instructions:
-            'Sample site only. Confirm opening hours and discharge procedure before use.',
-      ),
-      DisposalLocationModel(
-        id: 'disp-004',
-        panchayatId: panchayatId,
-        name: 'Sample Disposal Site - Guduvancheri Approach',
-        address: 'Illustrative nearby service-area location, Chengalpattu',
-        latitude: 12.7910,
-        longitude: 80.0120,
-        geofenceRadiusMeters: 175,
-        contactPerson: 'Sample Site Contact',
-        contactNumber: 'Not configured',
-        isOperational: true,
-        instructions: 'Sample site only. Verify waste acceptance before use.',
-      ),
-      DisposalLocationModel(
-        id: 'disp-005',
-        panchayatId: panchayatId,
-        name: 'Sample Disposal Site - Singaperumal Koil Road',
-        address: 'Illustrative nearby service-area location, Chengalpattu',
-        latitude: 12.8140,
+        name: 'Maraimalai Nagar STP Station',
+        address: 'Industrial Estate Service Road, Maraimalai Nagar',
+        latitude: 12.7745,
         longitude: 80.0180,
         geofenceRadiusMeters: 150,
-        contactPerson: 'Sample Site Contact',
-        contactNumber: 'Not configured',
-        isOperational: false,
-        instructions:
-            'Sample site marked inactive. Confirm status with the local authority.',
+        contactPerson: 'K. Muthu',
+        contactNumber: '+91 94432 88990',
+        isOperational: true,
+        instructions: 'Wait for plant operator sign-off before opening discharge valve.',
+      ),
+      DisposalLocationModel(
+        id: 'disp-03',
+        panchayatId: panchayatId,
+        name: 'Potheri Transfer & Treatment Facility',
+        address: 'Potheri Service Road, Chengalpattu',
+        latitude: 12.8210,
+        longitude: 80.0390,
+        geofenceRadiusMeters: 150,
+        contactPerson: 'R. Kannan',
+        contactNumber: '+91 94433 77881',
+        isOperational: true,
+        instructions: 'Operate during daytime shift 06:00–19:00.',
       ),
     ];
   }
 
   static List<TripModel> buildTrips(String panchayatId) {
-    final base = DateTime(2026, 11, 30, 8, 0);
-    final locations = buildDisposalLocations(panchayatId);
-    const statuses = [
-      TripStatus.inTransit,
-      TripStatus.started,
-      TripStatus.collectionCompleted,
-      TripStatus.disposalPending,
-      TripStatus.assigned,
-      TripStatus.inTransit,
-      TripStatus.disposalPending,
-      TripStatus.started,
-      TripStatus.assigned,
-      TripStatus.completed,
-      TripStatus.completed,
-      TripStatus.completed,
-      TripStatus.completed,
-      TripStatus.completed,
-      TripStatus.completed,
-      TripStatus.completed,
-      TripStatus.completed,
-      TripStatus.completed,
-      TripStatus.cancelled,
-      TripStatus.completed,
-      TripStatus.completed,
-      TripStatus.completed,
-      TripStatus.completed,
-      TripStatus.completed,
-    ];
-
-    return List.generate(statuses.length, (i) {
-      final num = i + 1;
-      final status = statuses[i];
-      final vehIndex = (22 + i) % 31;
-      final drvIndex = vehIndex % 26;
-      final disp = locations[i % 4];
-      final scheduled = base.subtract(Duration(hours: i * 3));
-      final started = status == TripStatus.assigned
-          ? null
-          : scheduled.add(const Duration(minutes: 15));
-      final completed = status == TripStatus.completed
-          ? scheduled.add(const Duration(hours: 1, minutes: 40))
-          : null;
-
-      final progress = switch (status) {
-        TripStatus.assigned => 10,
-        TripStatus.started => 25,
-        TripStatus.collectionCompleted => 50,
-        TripStatus.inTransit => 70,
-        TripStatus.disposalPending => 88,
-        TripStatus.completed => 100,
-        TripStatus.cancelled => 0,
-      };
-
-      final hasPhoto = status == TripStatus.disposalPending ||
-          status == TripStatus.completed;
-      final verStatus = status == TripStatus.disposalPending
-          ? DisposalVerificationStatus.pending
-          : (i == 10
-              ? DisposalVerificationStatus.rejected
-              : DisposalVerificationStatus.approved);
-
-      return TripModel(
-        id: 'trip-${num.toString().padLeft(3, '0')}',
+    final now = DateTime.now();
+    return [
+      TripModel(
+        id: 'trip-01',
         panchayatId: panchayatId,
-        tripCode: 'TRP-2026-${(1040 - i).toString()}',
-        vehicleId: 'veh-${(vehIndex + 1).toString().padLeft(3, '0')}',
-        vehicleNumber:
-            'TN-19-SV-${(1001 + vehIndex).toString().padLeft(4, '0')}',
-        driverId: 'drv-${(drvIndex + 1).toString().padLeft(3, '0')}',
-        driverName: _driverNames[drvIndex],
-        collectionLocation: _collectionZones[i % _collectionZones.length],
-        disposalLocationId: disp.id,
-        disposalLocationName: disp.name,
-        scheduledAt: scheduled,
-        startedAt: started,
-        completedAt: completed,
-        status: status,
+        tripCode: 'TRP-CGL-101',
+        vehicleId: 'veh-01',
+        vehicleNumber: 'TN-19-SV-1042',
+        driverId: 'drv-01',
+        driverName: 'Madan Kumar',
+        collectionLocation: _collectionZones[0],
+        collectionLat: 12.6921,
+        collectionLng: 79.9760,
+        disposalLocationId: 'disp-01',
+        disposalLocationName: 'Chengalpattu FSTP & STP Plant',
+        scheduledAt: now.add(const Duration(minutes: 15)),
+        status: TripStatus.assigned,
         instructions:
-            'Collect residential septage and dispose only at ${disp.name}.',
-        progressPercent: progress,
-        samplePhotoTitle: hasPhoto
-            ? 'Sample Disposal Photo #${1040 - i} (Demo Placeholder)'
-            : null,
-        photoTimestamp:
-            hasPhoto ? scheduled.add(const Duration(hours: 1, minutes: 25)) : null,
-        photoLat: hasPhoto ? disp.latitude + 0.0002 : null,
-        photoLng: hasPhoto ? disp.longitude - 0.0001 : null,
-        verificationStatus: verStatus,
-        verificationRemarks: verStatus == DisposalVerificationStatus.approved
-            ? 'Verified against sample log.'
-            : (verStatus == DisposalVerificationStatus.rejected
-                ? 'Photo unclear; re-verification requested.'
-                : ''),
-      );
-    });
+            'Empty septic tank (~5,000 L) and take directly to Chengalpattu plant.',
+      ),
+      TripModel(
+        id: 'trip-02',
+        panchayatId: panchayatId,
+        tripCode: 'TRP-CGL-102',
+        vehicleId: 'veh-01',
+        vehicleNumber: 'TN-19-SV-1042',
+        driverId: 'drv-01',
+        driverName: 'Madan Kumar',
+        collectionLocation: _collectionZones[1],
+        collectionLat: 12.7615,
+        collectionLng: 80.0028,
+        disposalLocationId: 'disp-02',
+        disposalLocationName: 'Maraimalai Nagar STP Station',
+        scheduledAt: now.add(const Duration(hours: 4)),
+        status: TripStatus.assigned,
+        instructions: 'Afternoon shift clearance. Meet ward supervisor at gate.',
+      ),
+      TripModel(
+        id: 'trip-00',
+        panchayatId: panchayatId,
+        tripCode: 'TRP-CGL-098',
+        vehicleId: 'veh-01',
+        vehicleNumber: 'TN-19-SV-1042',
+        driverId: 'drv-01',
+        driverName: 'Madan Kumar',
+        collectionLocation: _collectionZones[2],
+        collectionLat: 12.6875,
+        collectionLng: 79.9812,
+        startLat: 12.6995,
+        startLng: 79.9685,
+        disposalLocationId: 'disp-01',
+        disposalLocationName: 'Chengalpattu FSTP & STP Plant',
+        scheduledAt: now.subtract(const Duration(days: 1, hours: 2)),
+        startedAt: now.subtract(const Duration(days: 1, hours: 1, minutes: 50)),
+        completedAt: now.subtract(const Duration(days: 1, hours: 1)),
+        status: TripStatus.completed,
+        instructions: 'Completed yesterday morning.',
+        progressPercent: 100,
+        samplePhotoTitle: 'LIVE-SCANNER-TN-19-SV-1042',
+        disposalPhotoUrl: 'live-scanner://TN-19-SV-1042/1796000000000',
+        photoTimestamp: now.subtract(const Duration(days: 1, hours: 1, minutes: 5)),
+        photoLat: 12.6819,
+        photoLng: 79.9888,
+        mlVerified: true,
+        mlLabels: 'Sewage Tanker Vehicle (91%), Heavy Truck',
+        mlConfidence: 0.91,
+        verificationStatus: DisposalVerificationStatus.approved,
+        verificationRemarks:
+            'Verified: Tanker & Plate TN-19-SV-1042 matched inside Chengalpattu FSTP geofence.',
+      ),
+      TripModel(
+        id: 'trip-03',
+        panchayatId: panchayatId,
+        tripCode: 'TRP-CGL-103',
+        vehicleId: 'veh-02',
+        vehicleNumber: 'TN-19-SV-1043',
+        driverId: 'drv-02',
+        driverName: 'Senthil Nathan',
+        collectionLocation: _collectionZones[3],
+        collectionLat: 12.8012,
+        collectionLng: 80.0290,
+        disposalLocationId: 'disp-02',
+        disposalLocationName: 'Maraimalai Nagar STP Station',
+        scheduledAt: now.subtract(const Duration(minutes: 45)),
+        startedAt: now.subtract(const Duration(minutes: 35)),
+        status: TripStatus.inTransit,
+        instructions: 'Transporting septage to Maraimalai Nagar STP.',
+        progressPercent: 65,
+      ),
+      TripModel(
+        id: 'trip-04',
+        panchayatId: panchayatId,
+        tripCode: 'TRP-CGL-104',
+        vehicleId: 'veh-03',
+        vehicleNumber: 'TN-19-SV-1044',
+        driverId: 'drv-03',
+        driverName: 'Muthu Kumar',
+        collectionLocation: _collectionZones[4],
+        collectionLat: 12.8235,
+        collectionLng: 80.0410,
+        disposalLocationId: 'disp-03',
+        disposalLocationName: 'Potheri Transfer & Treatment Facility',
+        scheduledAt: now.subtract(const Duration(hours: 2)),
+        startedAt: now.subtract(const Duration(hours: 1, minutes: 45)),
+        status: TripStatus.disposalPending,
+        instructions: 'Pending Admin verification review.',
+        progressPercent: 85,
+        samplePhotoTitle: 'LIVE-SCANNER-TN-19-SV-1044',
+        disposalPhotoUrl: 'live-scanner://TN-19-SV-1044/1796001000000',
+        photoTimestamp: now.subtract(const Duration(minutes: 20)),
+        photoLat: 12.8211,
+        photoLng: 80.0391,
+        mlVerified: true,
+        mlLabels: 'Vacuum Suction Tanker (88%), Truck',
+        mlConfidence: 0.88,
+        verificationStatus: DisposalVerificationStatus.pending,
+      ),
+    ];
   }
 
   static List<AlertModel> buildAlerts(String panchayatId) {
-    final now = DateTime(2026, 11, 30, 22, 30);
+    final now = DateTime.now();
     return [
       AlertModel(
         id: 'alt-001',
         panchayatId: panchayatId,
-        type: AlertType.unauthorisedDisposal,
+        type: AlertType.unexpectedStoppage,
         severity: AlertSeverity.critical,
-        vehicleNumber: 'TN-19-SV-1025',
-        tripCode: 'TRP-2026-1037',
-        driverName: _driverNames[24],
-        message:
-            'Sample alert: vehicle stopped outside the assigned disposal-site radius fence.',
-        createdAt: now.subtract(const Duration(minutes: 18)),
+        vehicleNumber: 'TN-19-SV-1043',
+        tripCode: 'TRP-CGL-103',
+        driverName: 'Senthil Nathan',
+        message: 'Stationary for 5 minutes during In Transit phase near Kattankulathur.',
+        latitude: 12.8012,
+        longitude: 80.0290,
+        createdAt: now.subtract(const Duration(minutes: 14)),
       ),
       AlertModel(
         id: 'alt-002',
         panchayatId: panchayatId,
-        type: AlertType.unexpectedStoppage,
-        severity: AlertSeverity.critical,
-        vehicleNumber: 'TN-19-SV-1023',
-        tripCode: 'TRP-2026-1040',
-        driverName: _driverNames[22],
-        message: 'Stationary for 24 minutes during In Transit phase.',
-        createdAt: now.subtract(const Duration(minutes: 34)),
-      ),
-      AlertModel(
-        id: 'alt-003',
-        panchayatId: panchayatId,
-        type: AlertType.gpsSignalLoss,
-        severity: AlertSeverity.warning,
-        vehicleNumber: 'TN-19-SV-1028',
-        tripCode: 'TRP-2026-1035',
-        driverName: _driverNames[1],
-        message: 'No simulated telemetry update received in last 15 minutes.',
-        createdAt: now.subtract(const Duration(hours: 1, minutes: 10)),
-      ),
-      AlertModel(
-        id: 'alt-004',
-        panchayatId: panchayatId,
-        type: AlertType.missingDisposalPhoto,
-        severity: AlertSeverity.warning,
-        vehicleNumber: 'TN-19-SV-1026',
-        tripCode: 'TRP-2026-1036',
-        driverName: _driverNames[25],
-        message: 'Trip marked Disposal Pending without verified clear photo.',
-        createdAt: now.subtract(const Duration(hours: 2)),
-      ),
-      AlertModel(
-        id: 'alt-005',
-        panchayatId: panchayatId,
-        type: AlertType.unusualDeviation,
-        severity: AlertSeverity.warning,
-        vehicleNumber: 'TN-19-SV-1024',
-        tripCode: 'TRP-2026-1039',
-        driverName: _driverNames[23],
-        message: 'Route deviated 2.4 km from scheduled FSTP corridor.',
-        createdAt: now.subtract(const Duration(hours: 3, minutes: 15)),
-      ),
-      AlertModel(
-        id: 'alt-006',
-        panchayatId: panchayatId,
-        type: AlertType.tripDelay,
-        severity: AlertSeverity.information,
-        vehicleNumber: 'TN-19-SV-1029',
-        tripCode: 'TRP-2026-1034',
-        driverName: _driverNames[2],
-        message: 'Arrival at disposal facility delayed by 20 minutes.',
-        createdAt: now.subtract(const Duration(hours: 4, minutes: 40)),
-      ),
-      AlertModel(
-        id: 'alt-007',
-        panchayatId: panchayatId,
-        type: AlertType.maintenanceReminder,
-        severity: AlertSeverity.information,
-        vehicleNumber: 'TN-19-SV-1032',
-        driverName: _driverNames[5],
-        message: 'Fitness certificate renewal due within 15 days.',
-        createdAt: now.subtract(const Duration(days: 1)),
-      ),
-      AlertModel(
-        id: 'alt-008',
-        panchayatId: panchayatId,
         type: AlertType.maintenanceReminder,
         severity: AlertSeverity.warning,
-        vehicleNumber: 'TN-19-SV-1033',
-        driverName: _driverNames[6],
-        message: 'Vacuum pump servicing overdue by 500 km.',
-        createdAt: now.subtract(const Duration(days: 1, hours: 5)),
-        isResolved: true,
-        resolutionRemarks: 'Scheduled for service bay on Monday.',
-        resolvedAt: now.subtract(const Duration(hours: 12)),
+        vehicleNumber: 'TN-19-SV-1042',
+        driverName: 'Madan Kumar',
+        message: 'Fitness certificate renewal due within 22 days.',
+        createdAt: now.subtract(const Duration(hours: 3)),
       ),
     ];
   }

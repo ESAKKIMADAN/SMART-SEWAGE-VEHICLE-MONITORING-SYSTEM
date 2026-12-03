@@ -8,6 +8,13 @@ enum VehicleStatus {
 
   const VehicleStatus(this.label);
   final String label;
+
+  static VehicleStatus fromName(String? value) {
+    return VehicleStatus.values.firstWhere(
+      (e) => e.name == value,
+      orElse: () => VehicleStatus.available,
+    );
+  }
 }
 
 /// Vehicle entity scoped by [panchayatId] for multi-Panchayat / RLS readiness.
@@ -20,6 +27,8 @@ class VehicleModel {
     required this.capacityLitres,
     required this.ownerId,
     required this.ownerName,
+    this.ownerPhone = '',
+    this.ownerEmail = '',
     this.assignedDriverId,
     this.assignedDriverName,
     required this.insuranceExpiry,
@@ -37,6 +46,8 @@ class VehicleModel {
   final int capacityLitres;
   final String ownerId;
   final String ownerName;
+  final String ownerPhone;
+  final String ownerEmail;
   final String? assignedDriverId;
   final String? assignedDriverName;
   final DateTime insuranceExpiry;
@@ -57,6 +68,8 @@ class VehicleModel {
     int? capacityLitres,
     String? ownerId,
     String? ownerName,
+    String? ownerPhone,
+    String? ownerEmail,
     String? assignedDriverId,
     bool clearAssignedDriver = false,
     String? assignedDriverName,
@@ -75,6 +88,8 @@ class VehicleModel {
       capacityLitres: capacityLitres ?? this.capacityLitres,
       ownerId: ownerId ?? this.ownerId,
       ownerName: ownerName ?? this.ownerName,
+      ownerPhone: ownerPhone ?? this.ownerPhone,
+      ownerEmail: ownerEmail ?? this.ownerEmail,
       assignedDriverId: clearAssignedDriver
           ? null
           : (assignedDriverId ?? this.assignedDriverId),
@@ -90,6 +105,34 @@ class VehicleModel {
     );
   }
 
+  factory VehicleModel.fromJson(Map<String, dynamic> json) {
+    return VehicleModel(
+      id: json['id'] as String,
+      panchayatId: json['panchayat_id'] as String,
+      registrationNumber: json['registration_number'] as String,
+      vehicleType: json['vehicle_type'] as String? ?? 'Vacuum Suction Tanker',
+      capacityLitres: (json['capacity_litres'] as num?)?.toInt() ?? 5000,
+      ownerId: json['owner_id'] as String? ?? '',
+      ownerName: json['owner_name'] as String? ?? '',
+      ownerPhone: json['owner_phone'] as String? ?? '',
+      ownerEmail: json['owner_email'] as String? ?? '',
+      assignedDriverId: json['assigned_driver_id'] as String?,
+      assignedDriverName: json['assigned_driver_name'] as String?,
+      insuranceExpiry: json['insurance_expiry'] != null
+          ? DateTime.parse(json['insurance_expiry'] as String)
+          : DateTime.now().add(const Duration(days: 90)),
+      fitnessExpiry: json['fitness_expiry'] != null
+          ? DateTime.parse(json['fitness_expiry'] as String)
+          : DateTime.now().add(const Duration(days: 90)),
+      status: VehicleStatus.fromName(json['status'] as String?),
+      lastKnownLat: (json['last_known_lat'] as num?)?.toDouble(),
+      lastKnownLng: (json['last_known_lng'] as num?)?.toDouble(),
+      lastLocationUpdate: json['last_location_update'] != null
+          ? DateTime.parse(json['last_location_update'] as String)
+          : null,
+    );
+  }
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'panchayat_id': panchayatId,
@@ -98,6 +141,8 @@ class VehicleModel {
         'capacity_litres': capacityLitres,
         'owner_id': ownerId,
         'owner_name': ownerName,
+        'owner_phone': ownerPhone,
+        'owner_email': ownerEmail,
         'assigned_driver_id': assignedDriverId,
         'assigned_driver_name': assignedDriverName,
         'insurance_expiry': insuranceExpiry.toIso8601String(),
