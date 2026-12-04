@@ -207,11 +207,21 @@ class _TripAssignmentPageState extends State<TripAssignmentPage> {
     final formKey = GlobalKey<FormState>();
     var nextCodeNum = 105 + widget.store.trips.length;
     final usedCodes = widget.store.trips.map((t) => t.tripCode.toUpperCase()).toSet();
-    while (usedCodes.contains('TRP-CGL-$nextCodeNum')) {
-      nextCodeNum++;
+    final rawCode = widget.store.panchayatCode
+        .toUpperCase()
+        .replaceAll(RegExp(r'[^A-Z0-9]'), '');
+    final tag = rawCode.length >= 3
+        ? rawCode.substring(0, 3)
+        : (widget.store.panchayatId.contains('chengalpattu') ? 'CGL' : 'TRP');
+    final uniqSuffix =
+        (DateTime.now().millisecondsSinceEpoch % 9000 + 1000).toString();
+    var suggestedCode = 'TRP-$tag-$nextCodeNum';
+    if (widget.store.panchayatId != 'chengalpattu-panchayat-01' ||
+        usedCodes.contains(suggestedCode)) {
+      suggestedCode = 'TRP-$tag-$uniqSuffix';
     }
     final tripCodeCtrl = TextEditingController(
-      text: existing?.tripCode ?? 'TRP-CGL-$nextCodeNum',
+      text: existing?.tripCode ?? suggestedCode,
     );
     final collectionCtrl =
         TextEditingController(text: existing?.collectionLocation ?? '');

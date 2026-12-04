@@ -194,6 +194,45 @@ class _PanchayatAdminShellState extends State<PanchayatAdminShell> {
                       onOpenSettings: () => _navigateTo(AppRoute.settings),
                       onLogout: () => _handleLogout(context),
                     ),
+                    if (_store.errorMessage != null)
+                      Container(
+                        width: double.infinity,
+                        color: AppTheme.criticalRedBg,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 8,
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.error_outline,
+                              size: 16,
+                              color: AppTheme.criticalRed,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                _store.errorMessage!,
+                                style: const TextStyle(
+                                  color: AppTheme.criticalRed,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              onPressed: _store.clearError,
+                              icon: const Icon(
+                                Icons.close,
+                                size: 16,
+                                color: AppTheme.criticalRed,
+                              ),
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(),
+                            ),
+                          ],
+                        ),
+                      ),
                     Expanded(
                       child: SingleChildScrollView(
                         padding: const EdgeInsets.all(AppConstants.pagePadding),

@@ -159,8 +159,18 @@ class SupabaseDriverRepository implements DriverBackendRepository {
         vehicle = VehicleModel.fromJson(vehicleMap);
       }
     }
+    if (vehicle == null) {
+      final byDriver = await _client
+          .from('vehicles')
+          .select()
+          .eq('assigned_driver_id', driver.id)
+          .maybeSingle();
+      if (byDriver != null) {
+        vehicle = VehicleModel.fromJson(byDriver);
+      }
+    }
 
-    final vehicleId = driver.assignedVehicleId;
+    final vehicleId = vehicle?.id ?? driver.assignedVehicleId;
     final tripRows = (vehicleId != null && vehicleId.isNotEmpty)
         ? await _client
             .from('trips')

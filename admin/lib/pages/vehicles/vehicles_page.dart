@@ -209,13 +209,16 @@ class _VehiclesPageState extends State<VehiclesPage> {
                     AppFormatters.formatDate(v.fitnessExpiry)),
                 _detailRow('Status', v.status.label),
                 const Divider(height: 24),
-                const Text(
-                  'Assignment & Trip History (Sample)',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                Text(
+                  widget.store.isRemote
+                      ? 'Assignment & Trip History'
+                      : 'Assignment & Trip History (Sample)',
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
                 ),
                 const SizedBox(height: 8),
                 if (history.isEmpty)
-                  const Text('No trip history recorded for this vehicle.',
+                  const Text(
+                      'No trip history recorded for this vehicle yet — assign a trip under Trip Assignment.',
                       style: TextStyle(color: AppTheme.textSecondary))
                 else
                   ...history.take(5).map(

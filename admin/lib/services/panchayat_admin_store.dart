@@ -460,6 +460,7 @@ class PanchayatAdminStore extends ChangeNotifier {
   void addVehicle(VehicleModel vehicle) {
     final enriched = _attachOwnerContact(vehicle);
     _vehicles.insert(0, enriched);
+    _syncVehicleDriverLink(enriched);
     notifyListeners();
     _runWrite(() => _repository.upsertVehicle(enriched));
   }
@@ -469,8 +470,31 @@ class PanchayatAdminStore extends ChangeNotifier {
     final index = _vehicles.indexWhere((v) => v.id == enriched.id);
     if (index != -1) {
       _vehicles[index] = enriched;
+      _syncVehicleDriverLink(enriched);
       notifyListeners();
       _runWrite(() => _repository.upsertVehicle(enriched));
+    }
+  }
+
+  void _syncVehicleDriverLink(VehicleModel vehicle) {
+    for (var i = 0; i < _drivers.length; i++) {
+      if (_drivers[i].assignedVehicleId == vehicle.id &&
+          _drivers[i].id != vehicle.assignedDriverId) {
+        final cleared = _drivers[i].copyWith(clearAssignedVehicle: true);
+        _drivers[i] = cleared;
+        _runWrite(() => _repository.upsertDriver(cleared));
+      }
+    }
+    if (vehicle.assignedDriverId != null) {
+      final dIdx = _drivers.indexWhere((d) => d.id == vehicle.assignedDriverId);
+      if (dIdx != -1) {
+        final linked = _drivers[dIdx].copyWith(
+          assignedVehicleId: vehicle.id,
+          assignedVehicleNumber: vehicle.registrationNumber,
+        );
+        _drivers[dIdx] = linked;
+        _runWrite(() => _repository.upsertDriver(linked));
+      }
     }
   }
 
@@ -503,8 +527,26 @@ class PanchayatAdminStore extends ChangeNotifier {
   List<VehicleModel> vehiclesForOwner(String ownerId) =>
       _vehicles.where((v) => v.ownerId == ownerId).toList();
 
-  List<TripModel> tripsForVehicle(String vehicleId) =>
-      _trips.where((t) => t.vehicleId == vehicleId).toList();
+  List<TripModel> tripsForVehicle(String vehicleId) {
+    final matchingReg = _vehicles
+        .where((v) => v.id == vehicleId)
+        .map((v) => v.registrationNumber.trim().toUpperCase())
+        .firstOrNull;
+    return _trips
+        .where(
+          (t) =>
+              t.vehicleId == vehicleId ||
+              (matchingReg != null &&
+                  matchingReg.isNotEmpty &&
+                  t.vehicleNumber.trim().toUpperCase() == matchingReg),
+        )
+        .toList();
+  }
+
+  void clearError() {
+    _errorMessage = null;
+    if (!_disposed) notifyListeners();
+  }
 
   List<TripModel> tripsForDriver(String driverId) =>
       _trips.where((t) => t.driverId == driverId).toList();

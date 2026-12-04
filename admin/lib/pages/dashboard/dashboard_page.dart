@@ -579,7 +579,7 @@ class _TripStatisticsCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Trip Statistics (Sample Data)',
+                      'Trip Statistics',
                       style:
                           TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
                     ),
