@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/config/demo_presentation.dart';
 import '../../services/driver_store.dart';
 import '../../widgets/common_widgets.dart';
 import '../scanner/live_vehicle_scanner_page.dart';
@@ -18,32 +19,14 @@ class _DriverLoginPageState extends State<DriverLoginPage> {
   final _plateController = TextEditingController();
   final _pinController = TextEditingController();
   final _pinFocusNode = FocusNode();
-  late final TextEditingController _urlController;
-  late final TextEditingController _anonKeyController;
-  bool _useSupabase = false;
-  bool _showServerSettings = false;
   bool _scanningPlate = false;
   bool _obscurePin = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _urlController = TextEditingController(
-      text: widget.store.config.supabaseUrl,
-    );
-    _anonKeyController = TextEditingController(
-      text: widget.store.config.supabaseAnonKey,
-    );
-    _useSupabase = widget.store.repository.isRemote;
-  }
 
   @override
   void dispose() {
     _plateController.dispose();
     _pinController.dispose();
     _pinFocusNode.dispose();
-    _urlController.dispose();
-    _anonKeyController.dispose();
     super.dispose();
   }
 
@@ -55,7 +38,8 @@ class _DriverLoginPageState extends State<DriverLoginPage> {
           builder: (_) => LiveVehicleScannerPage(
             mode: ScannerMode.plateLogin,
             strings: widget.store.strings,
-            allowDemoFallback: !widget.store.repository.isRemote,
+            allowDemoFallback:
+                DemoPresentation.enabled || !widget.store.repository.isRemote,
           ),
         ),
       );
@@ -80,14 +64,6 @@ class _DriverLoginPageState extends State<DriverLoginPage> {
     await widget.store.signInWithPlateAndPin(
       vehicleNumber: _plateController.text,
       pin: _pinController.text,
-    );
-  }
-
-  Future<void> _applyBackendSettings() async {
-    await widget.store.configureBackend(
-      supabaseUrl: _urlController.text,
-      supabaseAnonKey: _anonKeyController.text,
-      useSupabase: _useSupabase,
     );
   }
 
@@ -187,7 +163,8 @@ class _DriverLoginPageState extends State<DriverLoginPage> {
                             border: const OutlineInputBorder(),
                           ),
                         ),
-                        if (!store.repository.isRemote) ...[
+                        if (DemoPresentation.enabled ||
+                            !store.repository.isRemote) ...[
                           const SizedBox(height: 8),
                           Container(
                             padding: const EdgeInsets.symmetric(
@@ -205,7 +182,7 @@ class _DriverLoginPageState extends State<DriverLoginPage> {
                               children: [
                                 const Expanded(
                                   child: Text(
-                                    'Demo: TN-19-SV-1042  •  PIN: 1234',
+                                    'Demo: ${DemoPresentation.demoVehiclePlate}  •  PIN: ${DemoPresentation.demoDriverPin}',
                                     style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w700,
@@ -226,14 +203,14 @@ class _DriverLoginPageState extends State<DriverLoginPage> {
                                   onPressed: () {
                                     store.clearMessages();
                                     setState(() {
-                                      if (_plateController.text.trim().isEmpty) {
-                                        _plateController.text = 'TN-19-SV-1042';
-                                      }
-                                      _pinController.text = '1234';
+                                      _plateController.text =
+                                          DemoPresentation.demoVehiclePlate;
+                                      _pinController.text =
+                                          DemoPresentation.demoDriverPin;
                                     });
                                   },
                                   child: Text(
-                                    s.t('Fill PIN', 'பின் நிரப்பு'),
+                                    s.t('Demo Fill', 'டெமோ நிரப்பு'),
                                     style: const TextStyle(
                                       fontWeight: FontWeight.w800,
                                       color: Color(0xFF0B6E31),
@@ -277,54 +254,6 @@ class _DriverLoginPageState extends State<DriverLoginPage> {
                       ],
                     ),
                   ),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton.icon(
-                      onPressed: () {
-                        setState(
-                          () => _showServerSettings = !_showServerSettings,
-                        );
-                      },
-                      icon: const Icon(Icons.settings, size: 18),
-                      label: Text(s.serverSettings),
-                    ),
-                  ),
-                  if (_showServerSettings)
-                    SectionCard(
-                      title: s.serverSettings,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          SwitchListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: Text(s.useLiveServer),
-                            value: _useSupabase,
-                            onChanged: (v) => setState(() => _useSupabase = v),
-                          ),
-                          TextField(
-                            controller: _urlController,
-                            decoration: const InputDecoration(
-                              labelText: 'Supabase URL',
-                              border: OutlineInputBorder(),
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          TextField(
-                            controller: _anonKeyController,
-                            decoration: const InputDecoration(
-                              labelText: 'Supabase Key',
-                              border: OutlineInputBorder(),
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          OutlinedButton(
-                            onPressed:
-                                store.isBusy ? null : _applyBackendSettings,
-                            child: Text(s.applySettings),
-                          ),
-                        ],
-                      ),
-                    ),
                 ],
               ),
             ),

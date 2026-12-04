@@ -82,6 +82,7 @@ class DriverStore extends ChangeNotifier {
   DateTime? _lastBackendGpsSyncAt;
   bool _stoppageWarningActive = false;
   MlVerificationResult? _lastMlVerification;
+  Uint8List? _lastSamplePhotoBytes;
   Timer? _realtimeTimer;
   Timer? _realtimeDebounce;
   VoidCallback? _stopListening;
@@ -108,6 +109,7 @@ class DriverStore extends ChangeNotifier {
   List<GpsPointModel> get recentGpsTrail => List.unmodifiable(_recentGpsTrail);
   bool get stoppageWarningActive => _stoppageWarningActive;
   MlVerificationResult? get lastMlVerification => _lastMlVerification;
+  Uint8List? get lastSamplePhotoBytes => _lastSamplePhotoBytes;
 
   List<TripModel> get scheduledTrips =>
       _trips.where((t) => t.status.isOngoing).toList();
@@ -486,6 +488,7 @@ class DriverStore extends ChangeNotifier {
     final ok = await transitionTrip(trip, TripStatus.completed);
     if (ok) {
       _lastMlVerification = null;
+      _lastSamplePhotoBytes = null;
       notifyListeners();
     }
     return ok;
@@ -777,11 +780,14 @@ class DriverStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Records live camera ML + OCR + anti-spoof verification directly without
-  /// uploading or selecting any picture file.
+  /// Records live camera ML + OCR + anti-spoof verification (and optionally
+  /// uploads a client-presentation sample disposal picture so Admin & Super Admin
+  /// reflect the verified image live).
   Future<bool> completeLiveScannerVerification({
     required TripModel trip,
     required MlVerificationResult mlResult,
+    Uint8List? samplePhotoBytes,
+    String? samplePhotoFileName,
   }) async {
     final gps = _currentGps;
     if (gps == null) {
@@ -822,10 +828,29 @@ class DriverStore extends ChangeNotifier {
       final now = DateTime.now();
       final matchedPlate =
           mlResult.detectedPlate ?? _vehicle?.registrationNumber ?? trip.vehicleNumber;
-      final auditRef = 'live-scanner://$matchedPlate/${now.millisecondsSinceEpoch}';
+      var auditRef = 'live-scanner://$matchedPlate/${now.millisecondsSinceEpoch}';
+      var sampleTitle = 'LIVE-SCANNER-$matchedPlate';
+      var verificationStatus = DisposalVerificationStatus.approved;
+
+      if (samplePhotoBytes != null && samplePhotoBytes.isNotEmpty) {
+        _lastSamplePhotoBytes = samplePhotoBytes;
+        final fileName = samplePhotoFileName ?? 'sample_disposal.jpg';
+        sampleTitle = fileName;
+        verificationStatus = DisposalVerificationStatus.pending;
+        try {
+          auditRef = await _repository.uploadDisposalPhoto(
+            tripId: trip.id,
+            panchayatId: trip.panchayatId,
+            bytes: samplePhotoBytes,
+            fileName: fileName,
+          );
+        } catch (_) {
+          auditRef = 'offline-pending://$fileName';
+        }
+      }
 
       var updated = trip.copyWith(
-        samplePhotoTitle: 'LIVE-SCANNER-$matchedPlate',
+        samplePhotoTitle: sampleTitle,
         disposalPhotoUrl: auditRef,
         photoTimestamp: now,
         photoLat: gps.latitude,
@@ -833,7 +858,7 @@ class DriverStore extends ChangeNotifier {
         mlVerified: true,
         mlLabels: mlResult.detectedLabels.join(', '),
         mlConfidence: mlResult.confidence,
-        verificationStatus: DisposalVerificationStatus.approved,
+        verificationStatus: verificationStatus,
         verificationRemarks: mlResult.summary,
       );
 
@@ -1080,7 +1105,7 @@ class DriverStore extends ChangeNotifier {
       return;
     }
     _realtimeTimer = Timer.periodic(
-      const Duration(seconds: 30),
+      const Duration(seconds: 8),
       (_) => unawaited(_silentRefresh()),
     );
     _stopListening = _repository.listenForChanges(

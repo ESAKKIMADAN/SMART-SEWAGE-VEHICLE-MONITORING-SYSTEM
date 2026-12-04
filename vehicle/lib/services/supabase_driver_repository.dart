@@ -160,11 +160,18 @@ class SupabaseDriverRepository implements DriverBackendRepository {
       }
     }
 
-    final tripRows = await _client
-        .from('trips')
-        .select()
-        .eq('driver_id', driver.id)
-        .order('scheduled_at', ascending: true);
+    final vehicleId = driver.assignedVehicleId;
+    final tripRows = (vehicleId != null && vehicleId.isNotEmpty)
+        ? await _client
+            .from('trips')
+            .select()
+            .or('driver_id.eq.${driver.id},vehicle_id.eq.$vehicleId')
+            .order('scheduled_at', ascending: true)
+        : await _client
+            .from('trips')
+            .select()
+            .eq('driver_id', driver.id)
+            .order('scheduled_at', ascending: true);
     final trips = (tripRows as List<dynamic>)
         .map((row) => TripModel.fromJson(Map<String, dynamic>.from(row as Map)))
         .toList();

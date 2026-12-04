@@ -4,6 +4,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app.dart';
+import '../../core/config/demo_presentation.dart';
 import '../../core/utils/geo_utils.dart';
 import '../../models/alert_model.dart';
 import '../../models/trip_model.dart';
@@ -62,7 +63,8 @@ class _NavigationPageState extends State<NavigationPage> {
           expectedVehicleNumber: expectedPlate,
           disposalSiteName: disposalName,
           isInsideDisposalGeofence: atDisposal,
-          allowDemoFallback: !store.repository.isRemote,
+          allowDemoFallback:
+              DemoPresentation.enabled || !store.repository.isRemote,
         ),
       ),
     );
@@ -71,6 +73,8 @@ class _NavigationPageState extends State<NavigationPage> {
     await store.completeLiveScannerVerification(
       trip: trip,
       mlResult: scanOutput.mlResult!,
+      samplePhotoBytes: scanOutput.samplePhotoBytes,
+      samplePhotoFileName: scanOutput.samplePhotoFileName,
     );
   }
 
@@ -670,20 +674,30 @@ class _NavigationPageState extends State<NavigationPage> {
                                   ),
                                 ),
                                 if (customerLatLng != null &&
-                                    !store.repository.isRemote)
-                                  Align(
-                                    alignment: Alignment.centerLeft,
-                                    child: TextButton(
+                                    (DemoPresentation.enabled ||
+                                        !store.repository.isRemote))
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 6),
+                                    child: OutlinedButton.icon(
                                       onPressed: () =>
                                           store.emitSimulatedPoint(
                                         latitude: customerLatLng.latitude,
                                         longitude: customerLatLng.longitude,
                                         speedMps: 1.0,
                                       ),
-                                      child: Text(
+                                      icon: const Icon(
+                                        Icons.play_arrow_rounded,
+                                        size: 16,
+                                        color: DriverApp.logoGreen,
+                                      ),
+                                      label: Text(
                                         s.t(
-                                          'Demo: Arrive at Client House',
-                                          'டெமோ: வாடிக்கையாளர் வீட்டை அடைந்ததாகக் காட்டு',
+                                          'Demo: Go to Client House',
+                                          'டெமோ: வாடிக்கையாளர் வீட்டிற்கு செல்',
+                                        ),
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          color: DriverApp.logoGreen,
                                         ),
                                       ),
                                     ),
@@ -700,20 +714,30 @@ class _NavigationPageState extends State<NavigationPage> {
                                   ),
                                 ),
                                 if (disposal != null &&
-                                    !store.repository.isRemote)
-                                  Align(
-                                    alignment: Alignment.centerLeft,
-                                    child: TextButton(
+                                    (DemoPresentation.enabled ||
+                                        !store.repository.isRemote))
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 6),
+                                    child: OutlinedButton.icon(
                                       onPressed: () =>
                                           store.emitSimulatedPoint(
                                         latitude: disposal.latitude,
                                         longitude: disposal.longitude,
                                         speedMps: 2.0,
                                       ),
-                                      child: Text(
+                                      icon: const Icon(
+                                        Icons.play_arrow_rounded,
+                                        size: 16,
+                                        color: DriverApp.logoGreen,
+                                      ),
+                                      label: Text(
                                         s.t(
-                                          'Demo: Arrive at Release Place',
-                                          'டெமோ: இறக்கும் இடத்தை அடைந்ததாகக் காட்டு',
+                                          'Demo: Go to Final Place',
+                                          'டெமோ: இறுதி இடத்திற்கு செல்',
+                                        ),
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          color: DriverApp.logoGreen,
                                         ),
                                       ),
                                     ),
@@ -1063,6 +1087,18 @@ class _MlVerificationBox extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 11.5,
                 color: DriverApp.subtleLabel,
+              ),
+            ),
+          ],
+          if (store.lastSamplePhotoBytes != null) ...[
+            const SizedBox(height: 8),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: Image.memory(
+                store.lastSamplePhotoBytes!,
+                height: 110,
+                width: double.infinity,
+                fit: BoxFit.cover,
               ),
             ),
           ],

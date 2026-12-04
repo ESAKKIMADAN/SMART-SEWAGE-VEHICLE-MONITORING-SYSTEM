@@ -4,7 +4,7 @@ import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_theme.dart';
 import '../../services/panchayat_admin_store.dart';
 
-/// Panchayat Admin Sign-In screen with Demo mode + live Supabase Server Settings.
+/// Panchayat Admin Sign-In screen.
 class AdminLoginPage extends StatefulWidget {
   const AdminLoginPage({super.key, required this.store});
 
@@ -17,28 +17,12 @@ class AdminLoginPage extends StatefulWidget {
 class _AdminLoginPageState extends State<AdminLoginPage> {
   final _emailCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
-  late final TextEditingController _urlCtrl;
-  late final TextEditingController _anonKeyCtrl;
-  bool _useSupabase = false;
-  bool _showServerSettings = false;
   bool _obscurePassword = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _urlCtrl = TextEditingController(text: widget.store.config.supabaseUrl);
-    _anonKeyCtrl = TextEditingController(
-      text: widget.store.config.supabaseAnonKey,
-    );
-    _useSupabase = widget.store.isRemote;
-  }
 
   @override
   void dispose() {
     _emailCtrl.dispose();
     _passwordCtrl.dispose();
-    _urlCtrl.dispose();
-    _anonKeyCtrl.dispose();
     super.dispose();
   }
 
@@ -46,24 +30,6 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
     await widget.store.signIn(
       email: _emailCtrl.text,
       password: _passwordCtrl.text,
-    );
-  }
-
-  Future<void> _applySettings() async {
-    final ok = await widget.store.configureBackend(
-      supabaseUrl: _urlCtrl.text,
-      supabaseAnonKey: _anonKeyCtrl.text,
-      useSupabase: _useSupabase,
-    );
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          ok
-              ? 'Backend mode set to ${widget.store.repository.backendLabel}'
-              : (widget.store.errorMessage ?? 'Could not save settings.'),
-        ),
-      ),
     );
   }
 
@@ -225,46 +191,6 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
                             : const Text('Sign In'),
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton.icon(
-                        onPressed: () => setState(
-                          () => _showServerSettings = !_showServerSettings,
-                        ),
-                        icon: const Icon(Icons.settings, size: 17),
-                        label: const Text('Supabase Connection'),
-                      ),
-                    ),
-                    if (_showServerSettings) ...[
-                      const Divider(),
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text('Use Live Supabase Server'),
-                        value: _useSupabase,
-                        onChanged: (v) => setState(() => _useSupabase = v),
-                      ),
-                      TextField(
-                        controller: _urlCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Supabase URL',
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      TextField(
-                        controller: _anonKeyCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Supabase Anon Key',
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      OutlinedButton(
-                        onPressed: store.isBusy ? null : _applySettings,
-                        child: const Text('Apply Connection'),
-                      ),
-                    ],
                   ],
                 ),
               ),

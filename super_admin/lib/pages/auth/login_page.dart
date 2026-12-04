@@ -30,31 +30,14 @@ class LoginPage extends StatefulWidget {
 class _LoginPageState extends State<LoginPage> {
   final _email = TextEditingController();
   final _password = TextEditingController();
-  late final TextEditingController _urlCtrl;
-  late final TextEditingController _keyCtrl;
   bool _busy = false;
   bool _hide = true;
-  bool _showConnection = false;
-  bool _useSupabase = false;
   String? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    final saved = widget.prefs != null
-        ? AppConfig.loadSaved(widget.prefs!)
-        : (url: AppConfig.supabaseUrl, anonKey: AppConfig.supabaseAnonKey);
-    _urlCtrl = TextEditingController(text: saved.url);
-    _keyCtrl = TextEditingController(text: saved.anonKey);
-    _useSupabase = !widget.repo.isDemo;
-  }
 
   @override
   void dispose() {
     _email.dispose();
     _password.dispose();
-    _urlCtrl.dispose();
-    _keyCtrl.dispose();
     super.dispose();
   }
 
@@ -207,49 +190,6 @@ class _LoginPageState extends State<LoginPage> {
                             )
                           : const Text('Sign In'),
                     ),
-                    if (widget.onApplyBackend != null) ...[
-                      const SizedBox(height: 12),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: TextButton.icon(
-                          onPressed: () => setState(
-                              () => _showConnection = !_showConnection),
-                          icon: const Icon(Icons.settings, size: 17),
-                          label: const Text('Supabase Connection'),
-                        ),
-                      ),
-                      if (_showConnection) ...[
-                        const Divider(),
-                        SwitchListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: const Text('Use Live Supabase Server'),
-                          value: _useSupabase,
-                          onChanged: (v) => setState(() => _useSupabase = v),
-                        ),
-                        TextField(
-                          controller: _urlCtrl,
-                          decoration: const InputDecoration(labelText: 'Supabase URL'),
-                        ),
-                        const SizedBox(height: 10),
-                        TextField(
-                          controller: _keyCtrl,
-                          decoration: const InputDecoration(labelText: 'Supabase Anon Key'),
-                        ),
-                        const SizedBox(height: 10),
-                        OutlinedButton(
-                          onPressed: _busy
-                              ? null
-                              : () async {
-                                  await widget.onApplyBackend!(
-                                    url: _urlCtrl.text,
-                                    anonKey: _keyCtrl.text,
-                                    useSupabase: _useSupabase,
-                                  );
-                                },
-                          child: const Text('Apply Connection'),
-                        ),
-                      ],
-                    ],
                   ],
                 ),
               ),

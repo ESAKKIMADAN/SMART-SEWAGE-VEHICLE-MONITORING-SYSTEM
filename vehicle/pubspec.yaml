@@ -68,6 +68,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/tn_logo.png
+    - assets/images/sample_disposal.jpg
   fonts:
     - family: Google Sans
       fonts:

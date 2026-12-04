@@ -205,9 +205,13 @@ class _TripAssignmentPageState extends State<TripAssignmentPage> {
     }
 
     final formKey = GlobalKey<FormState>();
+    var nextCodeNum = 105 + widget.store.trips.length;
+    final usedCodes = widget.store.trips.map((t) => t.tripCode.toUpperCase()).toSet();
+    while (usedCodes.contains('TRP-CGL-$nextCodeNum')) {
+      nextCodeNum++;
+    }
     final tripCodeCtrl = TextEditingController(
-      text: existing?.tripCode ??
-          'TRP-CGL-${105 + widget.store.trips.length}',
+      text: existing?.tripCode ?? 'TRP-CGL-$nextCodeNum',
     );
     final collectionCtrl =
         TextEditingController(text: existing?.collectionLocation ?? '');
@@ -223,12 +227,22 @@ class _TripAssignmentPageState extends State<TripAssignmentPage> {
 
     var selectedVehicleId =
         existing?.vehicleId ?? widget.store.vehicles.first.id;
-    var selectedDriverId = existing?.driverId ?? widget.store.drivers.first.id;
+    final initialVehicle = widget.store.vehicles.firstWhere(
+      (v) => v.id == selectedVehicleId,
+      orElse: () => widget.store.vehicles.first,
+    );
+    var selectedDriverId = existing?.driverId ??
+        (initialVehicle.assignedDriverId != null &&
+                widget.store.drivers
+                    .any((d) => d.id == initialVehicle.assignedDriverId)
+            ? initialVehicle.assignedDriverId!
+            : widget.store.drivers.first.id);
     var selectedDisposalId =
         existing?.disposalLocationId ?? widget.store.disposalLocations.first.id;
     var scheduledDate = existing?.scheduledAt ?? DateTime.now();
     var scheduledTime = TimeOfDay.fromDateTime(scheduledDate);
     String? validationError;
+    var saving = false;
 
     await showDialog<void>(
       context: context,
@@ -290,6 +304,13 @@ class _TripAssignmentPageState extends State<TripAssignmentPage> {
                         if (id != null) {
                           setDialogState(() {
                             selectedVehicleId = id;
+                            final veh = widget.store.vehicles
+                                .firstWhere((v) => v.id == id);
+                            if (veh.assignedDriverId != null &&
+                                widget.store.drivers
+                                    .any((d) => d.id == veh.assignedDriverId)) {
+                              selectedDriverId = veh.assignedDriverId!;
+                            }
                             validationError = null;
                           });
                         }
@@ -427,61 +448,89 @@ class _TripAssignmentPageState extends State<TripAssignmentPage> {
               child: const Text('Cancel'),
             ),
             ElevatedButton(
-              onPressed: () {
-                if (!formKey.currentState!.validate()) return;
-                if (existing == null) {
-                  final err = widget.store.validateTripAssignment(
-                    vehicleId: selectedVehicleId,
-                    driverId: selectedDriverId,
-                    disposalLocationId: selectedDisposalId,
-                  );
-                  if (err != null) {
-                    setDialogState(() => validationError = err);
-                    return;
-                  }
-                }
-                final vehicle = widget.store.vehicles
-                    .firstWhere((v) => v.id == selectedVehicleId);
-                final driver = widget.store.drivers
-                    .firstWhere((d) => d.id == selectedDriverId);
-                final disp = widget.store.disposalLocations
-                    .firstWhere((l) => l.id == selectedDisposalId);
-                final dt = DateTime(
-                  scheduledDate.year,
-                  scheduledDate.month,
-                  scheduledDate.day,
-                  scheduledTime.hour,
-                  scheduledTime.minute,
-                );
+              onPressed: saving
+                  ? null
+                  : () async {
+                      if (!formKey.currentState!.validate()) return;
+                      if (existing == null) {
+                        final err = widget.store.validateTripAssignment(
+                          vehicleId: selectedVehicleId,
+                          driverId: selectedDriverId,
+                          disposalLocationId: selectedDisposalId,
+                        );
+                        if (err != null) {
+                          setDialogState(() => validationError = err);
+                          return;
+                        }
+                      }
+                      final vehicle = widget.store.vehicles
+                          .firstWhere((v) => v.id == selectedVehicleId);
+                      final driver = widget.store.drivers
+                          .firstWhere((d) => d.id == selectedDriverId);
+                      final disp = widget.store.disposalLocations
+                          .firstWhere((l) => l.id == selectedDisposalId);
+                      final dt = DateTime(
+                        scheduledDate.year,
+                        scheduledDate.month,
+                        scheduledDate.day,
+                        scheduledTime.hour,
+                        scheduledTime.minute,
+                      );
 
-                final model = TripModel(
-                  id: existing?.id ??
-                      'trip-${DateTime.now().millisecondsSinceEpoch}',
-                  panchayatId: widget.store.panchayatId,
-                  tripCode: tripCodeCtrl.text.trim(),
-                  vehicleId: vehicle.id,
-                  vehicleNumber: vehicle.registrationNumber,
-                  driverId: driver.id,
-                  driverName: driver.name,
-                  collectionLocation: collectionCtrl.text.trim(),
-                  collectionLat: double.tryParse(collectionLatCtrl.text.trim()),
-                  collectionLng: double.tryParse(collectionLngCtrl.text.trim()),
-                  disposalLocationId: disp.id,
-                  disposalLocationName: disp.name,
-                  scheduledAt: dt,
-                  status: existing?.status ?? TripStatus.assigned,
-                  instructions: instCtrl.text.trim(),
-                  progressPercent: existing?.progressPercent ?? 10,
-                );
-                if (existing == null) {
-                  widget.store.createTripAssignment(model);
-                } else {
-                  widget.store.updateTripAssignment(model);
-                }
-                Navigator.of(ctx).pop();
-              },
-              child: Text(
-                  existing == null ? 'Assign Trip' : 'Save Changes'),
+                      final model = TripModel(
+                        id: existing?.id ??
+                            'trip-${DateTime.now().millisecondsSinceEpoch}',
+                        panchayatId: widget.store.panchayatId,
+                        tripCode: tripCodeCtrl.text.trim(),
+                        vehicleId: vehicle.id,
+                        vehicleNumber: vehicle.registrationNumber,
+                        driverId: driver.id,
+                        driverName: driver.name,
+                        collectionLocation: collectionCtrl.text.trim(),
+                        collectionLat:
+                            double.tryParse(collectionLatCtrl.text.trim()),
+                        collectionLng:
+                            double.tryParse(collectionLngCtrl.text.trim()),
+                        disposalLocationId: disp.id,
+                        disposalLocationName: disp.name,
+                        scheduledAt: dt,
+                        status: existing?.status ?? TripStatus.assigned,
+                        instructions: instCtrl.text.trim(),
+                        progressPercent: existing?.progressPercent ?? 10,
+                      );
+                      setDialogState(() => saving = true);
+                      final saveErr = existing == null
+                          ? await widget.store.createTripAssignmentAsync(model)
+                          : await widget.store.updateTripAssignmentAsync(model);
+                      if (!ctx.mounted) return;
+                      if (saveErr != null) {
+                        setDialogState(() {
+                          saving = false;
+                          validationError = saveErr;
+                        });
+                        return;
+                      }
+                      Navigator.of(ctx).pop();
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'Trip ${model.tripCode} assigned to ${vehicle.registrationNumber} (${driver.name}).',
+                            ),
+                          ),
+                        );
+                      }
+                    },
+              child: saving
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : Text(existing == null ? 'Assign Trip' : 'Save Changes'),
             ),
           ],
         ),

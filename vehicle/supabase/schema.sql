@@ -223,6 +223,7 @@ create policy "Drivers can read own trips"
   on public.trips for select
   using (
     driver_id in (select id from public.drivers where auth_user_id = auth.uid())
+    or vehicle_id in (select assigned_vehicle_id from public.drivers where auth_user_id = auth.uid())
   );
 
 drop policy if exists "Drivers can update own trips" on public.trips;
@@ -230,6 +231,7 @@ create policy "Drivers can update own trips"
   on public.trips for update
   using (
     driver_id in (select id from public.drivers where auth_user_id = auth.uid())
+    or vehicle_id in (select assigned_vehicle_id from public.drivers where auth_user_id = auth.uid())
   );
 
 drop policy if exists "Drivers can insert own gps logs" on public.gps_logs;

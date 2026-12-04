@@ -41,12 +41,23 @@ class VehicleTripPage extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
-            child: Text(
-              s.scheduledWorks,
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    color: DriverApp.blackText,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    s.scheduledWorks,
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: DriverApp.blackText,
+                        ),
                   ),
+                ),
+                IconButton(
+                  tooltip: s.t('Refresh works', 'பணிகளைப் புதுப்பி'),
+                  onPressed: store.isBusy ? null : store.refreshData,
+                  icon: const Icon(Icons.refresh),
+                ),
+              ],
             ),
           ),
           if (works.isEmpty)

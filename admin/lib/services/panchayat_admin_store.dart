@@ -689,6 +689,50 @@ class PanchayatAdminStore extends ChangeNotifier {
     return null;
   }
 
+  Future<String?> createTripAssignmentAsync(TripModel trip) async {
+    _trips.insert(0, trip);
+    notifyListeners();
+    try {
+      await _repository.upsertTrip(trip);
+      final vIdx = _vehicles.indexWhere((v) => v.id == trip.vehicleId);
+      if (vIdx != -1 && _vehicles[vIdx].status == VehicleStatus.available) {
+        final updatedVeh =
+            _vehicles[vIdx].copyWith(status: VehicleStatus.assigned);
+        _vehicles[vIdx] = updatedVeh;
+        await _repository.upsertVehicle(updatedVeh);
+      }
+      _errorMessage = null;
+      if (!_disposed) notifyListeners();
+      return null;
+    } catch (e) {
+      _trips.removeWhere((t) => t.id == trip.id);
+      _errorMessage = 'Could not assign trip: $e';
+      if (!_disposed) notifyListeners();
+      return _errorMessage;
+    }
+  }
+
+  Future<String?> updateTripAssignmentAsync(TripModel updated) async {
+    final index = _trips.indexWhere((t) => t.id == updated.id);
+    final previous = index != -1 ? _trips[index] : null;
+    if (index != -1) {
+      _trips[index] = updated;
+      notifyListeners();
+    }
+    try {
+      await _repository.upsertTrip(updated);
+      _errorMessage = null;
+      return null;
+    } catch (e) {
+      if (index != -1 && previous != null) {
+        _trips[index] = previous;
+      }
+      _errorMessage = 'Could not update trip: $e';
+      if (!_disposed) notifyListeners();
+      return _errorMessage;
+    }
+  }
+
   void createTripAssignment(TripModel trip) {
     _trips.insert(0, trip);
     _runWrite(() => _repository.upsertTrip(trip));

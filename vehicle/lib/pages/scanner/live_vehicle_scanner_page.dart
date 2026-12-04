@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../app.dart';
+import '../../core/config/demo_presentation.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../services/vehicle_ml_service.dart';
 
@@ -17,10 +19,14 @@ class LiveScanOutput {
   const LiveScanOutput({
     required this.detectedPlate,
     this.mlResult,
+    this.samplePhotoBytes,
+    this.samplePhotoFileName,
   });
 
   final String detectedPlate;
   final MlVerificationResult? mlResult;
+  final Uint8List? samplePhotoBytes;
+  final String? samplePhotoFileName;
 }
 
 /// Full-screen live camera scanner page (like a QR/ANPR scanner).
@@ -428,23 +434,42 @@ class _LiveVehicleScannerPageState extends State<LiveVehicleScannerPage>
     _completed = true;
     _scanTimer?.cancel();
     await _stopStreamQuietly();
+
+    Uint8List? sampleBytes;
+    String? sampleFileName;
+    if (widget.mode == ScannerMode.disposalVerify) {
+      try {
+        final data = await rootBundle.load(DemoPresentation.sampleDisposalAsset);
+        sampleBytes = data.buffer.asUint8List();
+        sampleFileName = DemoPresentation.sampleDisposalFileName;
+      } catch (_) {}
+    }
+
     if (!mounted) return;
     final plate = widget.expectedVehicleNumber.isNotEmpty
         ? widget.expectedVehicleNumber
-        : 'TN-19-SV-1042';
+        : DemoPresentation.demoVehiclePlate;
     final ml = MlVerificationResult(
       vehicleRecognized: true,
       plateMatched: true,
       livenessPassed: true,
       atDisposalLocation: widget.isInsideDisposalGeofence,
-      confidence: 0.91,
-      detectedLabels: const ['Sewage Tanker Vehicle (91%)', 'Heavy Truck'],
+      confidence: 0.94,
+      detectedLabels: const [
+        'Sewage Tanker Vehicle (94%)',
+        'FSTP Disposal Bay (Sample)',
+      ],
       detectedPlate: plate,
       summary:
-          'Verified (Demo): Tanker & Plate $plate matched at ${widget.disposalSiteName}.',
+          'Verified (Sample Picture): Tanker & Plate $plate matched at ${widget.disposalSiteName}.',
     );
     Navigator.of(context).pop(
-      LiveScanOutput(detectedPlate: plate, mlResult: ml),
+      LiveScanOutput(
+        detectedPlate: plate,
+        mlResult: ml,
+        samplePhotoBytes: sampleBytes,
+        samplePhotoFileName: sampleFileName,
+      ),
     );
   }
 
@@ -519,7 +544,8 @@ class _LiveVehicleScannerPageState extends State<LiveVehicleScannerPage>
                               icon: const Icon(Icons.refresh),
                               label: Text(s.t('Retry Camera', 'மீண்டும் முயற்சி')),
                             ),
-                            if (widget.allowDemoFallback) ...[
+                            if (DemoPresentation.enabled ||
+                                widget.allowDemoFallback) ...[
                               const SizedBox(height: 10),
                               OutlinedButton.icon(
                                 onPressed: _triggerNoCameraDemo,
@@ -527,12 +553,17 @@ class _LiveVehicleScannerPageState extends State<LiveVehicleScannerPage>
                                   foregroundColor: Colors.white,
                                   side: const BorderSide(color: Colors.white38),
                                 ),
-                                icon: const Icon(Icons.play_circle_outline),
+                                icon: const Icon(Icons.photo_camera_outlined),
                                 label: Text(
-                                  s.t(
-                                    'No Webcam — Demo Scan Verify',
-                                    'கேமரா இல்லை — டெமோ ஸ்கேன்',
-                                  ),
+                                  widget.mode == ScannerMode.disposalVerify
+                                      ? s.t(
+                                          'Demo: Use Sample Disposal Picture',
+                                          'டெமோ: மாதிரி புகைப்படம் பயன்படுத்து',
+                                        )
+                                      : s.t(
+                                          'Demo: Fill Number Plate',
+                                          'டெமோ: நம்பர் பிளேட் நிரப்பு',
+                                        ),
                                 ),
                               ),
                             ],
@@ -662,7 +693,7 @@ class _LiveVehicleScannerPageState extends State<LiveVehicleScannerPage>
                       ),
                     ),
                   ),
-                  if (widget.allowDemoFallback) ...[
+                  if (DemoPresentation.enabled || widget.allowDemoFallback) ...[
                     const SizedBox(width: 8),
                     FilledButton.icon(
                       onPressed: _triggerNoCameraDemo,
@@ -677,7 +708,9 @@ class _LiveVehicleScannerPageState extends State<LiveVehicleScannerPage>
                       ),
                       icon: const Icon(Icons.play_arrow, size: 16),
                       label: Text(
-                        s.t('Demo', 'டெமோ'),
+                        widget.mode == ScannerMode.disposalVerify
+                            ? s.t('Demo Photo', 'டெமோ படம்')
+                            : s.t('Demo', 'டெமோ'),
                         style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,

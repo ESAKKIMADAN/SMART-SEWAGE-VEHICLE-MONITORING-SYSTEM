@@ -66,6 +66,7 @@ class WebGateController extends ChangeNotifier {
 
   admin_store.PanchayatAdminStore? _adminStore;
   sa_store.SuperAdminStore? _superAdminStore;
+  final Set<String> _liveReadyIds = <String>{};
   bool _disposed = false;
 
   String get supabaseUrl => _supabaseUrl;
@@ -78,6 +79,39 @@ class WebGateController extends ChangeNotifier {
   GatePortalRole get activeRole => _activeRole;
   admin_store.PanchayatAdminStore? get adminStore => _adminStore;
   sa_store.SuperAdminStore? get superAdminStore => _superAdminStore;
+
+  /// True in offline Demo mode, or in Live Supabase mode once that Login ID exists in app_profiles.
+  bool isDemoIdAvailable(String loginId) =>
+      !isRemote || _liveReadyIds.contains(loginId.trim().toUpperCase());
+
+  /// Checks which sample Login IDs are already created in live Supabase.
+  Future<void> refreshLiveDemoAvailability() async {
+    if (!isRemote) return;
+    try {
+      await _ensureSupabaseInitialized();
+      final client = Supabase.instance.client;
+      final ids = <String>[
+        sa_demo.DemoRepository.superAdminLoginId,
+        for (final acct in _demoDirectory.cachedAdminAccounts) acct.loginId,
+      ];
+      final found = <String>{};
+      for (final id in ids) {
+        try {
+          final lookup = await client.rpc(
+            'resolve_gate_login_email',
+            params: {'p_identifier': id},
+          );
+          if (lookup is List && lookup.isNotEmpty) {
+            found.add(id.trim().toUpperCase());
+          }
+        } catch (_) {}
+      }
+      _liveReadyIds
+        ..clear()
+        ..addAll(found);
+      if (!_disposed) notifyListeners();
+    } catch (_) {}
+  }
 
   /// All demo Panchayat Admin accounts provisioned by the single Super Admin.
   List<sa_models.PanchayatAdminAccount> get demoPanchayatAdmins =>
@@ -224,21 +258,33 @@ class WebGateController extends ChangeNotifier {
       await _ensureSupabaseInitialized();
       final client = Supabase.instance.client;
 
-      var resolvedEmail = cleanId;
+      var resolvedEmail = '';
+      var rpcChecked = false;
       try {
         final lookup = await client.rpc(
           'resolve_gate_login_email',
           params: {'p_identifier': cleanId},
         );
+        rpcChecked = true;
         if (lookup is List && lookup.isNotEmpty) {
           final first = lookup.first as Map<String, dynamic>;
           final emailVal = (first['email'] ?? '') as String;
           if (emailVal.isNotEmpty) {
-            resolvedEmail = emailVal;
+            resolvedEmail = emailVal.trim();
           }
         }
       } catch (_) {
-        // Fallback cleanly to email login if pre-auth RPC has not been installed yet
+        // Fallback cleanly to email login if pre-auth RPC is unavailable
+      }
+
+      if (resolvedEmail.isEmpty) {
+        if (cleanId.contains('@') || !rpcChecked) {
+          resolvedEmail = cleanId;
+        } else {
+          _errorMessage =
+              'Login ID "$cleanId" has not been created yet. Sign in as SUPER-ADMIN first and create "$cleanId" under Panchayat & Admin Accounts.';
+          return false;
+        }
       }
 
       final res = await client.auth.signInWithPassword(
@@ -345,6 +391,7 @@ class WebGateController extends ChangeNotifier {
     _activeRole = GatePortalRole.none;
     _errorMessage = null;
     if (!_disposed) notifyListeners();
+    refreshLiveDemoAvailability();
   }
 
   void _disposePortals() {

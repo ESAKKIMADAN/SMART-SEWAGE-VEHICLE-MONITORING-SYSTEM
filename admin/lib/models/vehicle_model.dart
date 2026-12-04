@@ -58,7 +58,9 @@ class VehicleModel {
   final DateTime? lastLocationUpdate;
 
   bool get isAvailableForTrip =>
-      status == VehicleStatus.available || status == VehicleStatus.assigned;
+      status == VehicleStatus.available ||
+      status == VehicleStatus.assigned ||
+      status == VehicleStatus.onTrip;
 
   VehicleModel copyWith({
     String? id,
