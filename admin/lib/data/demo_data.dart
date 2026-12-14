@@ -171,12 +171,6 @@ class DemoData {
         capacityLitres: capacities[i % capacities.length],
         ownerId: 'own-0${ownerIndex + 1}',
         ownerName: _ownerNames[ownerIndex],
-        ownerPhone: '984201${(1000 + ownerIndex).toString()}',
-        ownerEmail: 'contact${ownerIndex + 1}@example.test',
-        ownerAddress: 'Maraimalai Nagar service area, Chengalpattu',
-        driverName: hasDriver ? _driverNames[i] : '',
-        driverPhone: hasDriver ? '978902${(1000 + i).toString()}' : '',
-        parkingLocation: 'Maraimalai Nagar vehicle yard',
         ownerPhone: '+91 98421 ${10100 + ownerIndex * 37}',
         ownerEmail: 'owner${ownerIndex + 1}@chengalpattu.gov.in',
         assignedDriverId:
@@ -185,10 +179,6 @@ class DemoData {
         insuranceExpiry: now.add(Duration(days: 40 + (i * 17) % 300)),
         fitnessExpiry: now.add(Duration(days: 20 + (i * 23) % 300)),
         status: status,
-        lastKnownLat: i == 22 ? 12.8004 : 12.7900 + (i % 8) * 0.0035,
-        lastKnownLng: i == 22 ? 80.0234 : 80.0200 + (i % 7) * 0.0038,
-        lastLocationUpdate: now.subtract(Duration(minutes: (i * 3) % 55)),
-        passwordResetRequired: true,
         lastKnownLat: 12.6900 + (i % 5) * 0.015,
         lastKnownLng: 79.9760 + (i % 4) * 0.009,
         lastLocationUpdate: now.subtract(Duration(minutes: i * 3)),
@@ -200,23 +190,6 @@ class DemoData {
       String panchayatId) {
     return [
       DisposalLocationModel(
-        id: 'disp-001',
-        panchayatId: panchayatId,
-        name: 'Sample Disposal Site - Maraimalai Nagar Central',
-        address: 'Illustrative service-area location, Maraimalai Nagar',
-        latitude: 12.8000,
-        longitude: 80.0230,
-        geofenceRadiusMeters: 150,
-        contactPerson: 'Test Security Contact',
-        contactNumber: '9876543210',
-        isOperational: true,
-        instructions:
-            'Sample site only. Confirm the authorised facility and operating instructions before use.',
-        loginId: 'FSTP-MMN-001',
-        passwordResetRequired: true,
-      ),
-      DisposalLocationModel(
-        id: 'disp-002',
         id: 'disp-01',
         panchayatId: panchayatId,
         name: 'Chengalpattu FSTP & STP Plant',
@@ -224,13 +197,6 @@ class DemoData {
         latitude: 12.6819,
         longitude: 79.9888,
         geofenceRadiusMeters: 200,
-        contactPerson: 'Test Security Contact',
-        contactNumber: '9876543211',
-        isOperational: true,
-        instructions:
-            'Sample site only. Confirm authorisation and operator requirements before use.',
-        loginId: 'FSTP-MMN-002',
-        passwordResetRequired: true,
         contactPerson: 'S. Arumugam',
         contactNumber: '+91 94431 11220',
         isOperational: true,
@@ -239,33 +205,6 @@ class DemoData {
       DisposalLocationModel(
         id: 'disp-02',
         panchayatId: panchayatId,
-        name: 'Sample Disposal Site - Potheri Approach',
-        address: 'Illustrative nearby service-area location, Chengalpattu',
-        latitude: 12.7850,
-        longitude: 80.0350,
-        geofenceRadiusMeters: 120,
-        contactPerson: 'Test Security Contact',
-        contactNumber: '9876543212',
-        isOperational: true,
-        instructions:
-            'Sample site only. Confirm opening hours and discharge procedure before use.',
-        loginId: 'FSTP-MMN-003',
-        passwordResetRequired: true,
-      ),
-      DisposalLocationModel(
-        id: 'disp-004',
-        panchayatId: panchayatId,
-        name: 'Sample Disposal Site - Guduvancheri Approach',
-        address: 'Illustrative nearby service-area location, Chengalpattu',
-        latitude: 12.7910,
-        longitude: 80.0120,
-        geofenceRadiusMeters: 175,
-        contactPerson: 'Test Security Contact',
-        contactNumber: '9876543213',
-        isOperational: true,
-        instructions: 'Sample site only. Verify waste acceptance before use.',
-        loginId: 'FSTP-MMN-004',
-        passwordResetRequired: true,
         name: 'Maraimalai Nagar STP Station',
         address: 'Industrial Estate Service Road, Maraimalai Nagar',
         latitude: 12.7745,
@@ -284,13 +223,6 @@ class DemoData {
         latitude: 12.8210,
         longitude: 80.0390,
         geofenceRadiusMeters: 150,
-        contactPerson: 'Test Security Contact',
-        contactNumber: '9876543214',
-        isOperational: false,
-        instructions:
-            'Sample site marked inactive. Confirm status with the local authority.',
-        loginId: 'FSTP-MMN-005',
-        passwordResetRequired: true,
         contactPerson: 'R. Kannan',
         contactNumber: '+91 94433 77881',
         isOperational: true,
@@ -300,104 +232,6 @@ class DemoData {
   }
 
   static List<TripModel> buildTrips(String panchayatId) {
-    final base = DateTime.now();
-    final locations = buildDisposalLocations(panchayatId);
-    const statuses = [
-      TripStatus.inTransit,
-      TripStatus.started,
-      TripStatus.collectionCompleted,
-      TripStatus.disposalPending,
-      TripStatus.assigned,
-      TripStatus.inTransit,
-      TripStatus.disposalPending,
-      TripStatus.started,
-      TripStatus.assigned,
-      TripStatus.completed,
-      TripStatus.completed,
-      TripStatus.completed,
-      TripStatus.completed,
-      TripStatus.completed,
-      TripStatus.completed,
-      TripStatus.completed,
-      TripStatus.completed,
-      TripStatus.completed,
-      TripStatus.cancelled,
-      TripStatus.completed,
-      TripStatus.completed,
-      TripStatus.completed,
-      TripStatus.completed,
-      TripStatus.completed,
-    ];
-
-    return List.generate(statuses.length, (i) {
-      final num = i + 1;
-      final status = statuses[i];
-      final vehIndex = (22 + i) % 31;
-      final drvIndex = vehIndex % 26;
-      final disp = locations[i % 4];
-      final scheduled = base.subtract(Duration(hours: i * 2));
-      final started = status == TripStatus.assigned
-          ? null
-          : scheduled.add(const Duration(minutes: 15));
-      final completed = status == TripStatus.completed
-          ? scheduled.add(const Duration(hours: 1, minutes: 40))
-          : null;
-
-      final progress = switch (status) {
-        TripStatus.assigned => 10,
-        TripStatus.started => 25,
-        TripStatus.collectionCompleted => 50,
-        TripStatus.inTransit => 70,
-        TripStatus.disposalPending => 88,
-        TripStatus.completed => 100,
-        TripStatus.cancelled => 0,
-      };
-
-      final hasPhoto = status == TripStatus.disposalPending ||
-          status == TripStatus.completed;
-      final verStatus = status == TripStatus.disposalPending
-          ? DisposalVerificationStatus.pending
-          : (i == 10
-              ? DisposalVerificationStatus.rejected
-              : DisposalVerificationStatus.approved);
-
-      return TripModel(
-        id: 'trip-${num.toString().padLeft(3, '0')}',
-        panchayatId: panchayatId,
-        tripCode: 'TRP-2026-${(1040 - i).toString()}',
-        vehicleId: 'veh-${(vehIndex + 1).toString().padLeft(3, '0')}',
-        vehicleNumber:
-            'TN-19-SV-${(1001 + vehIndex).toString().padLeft(4, '0')}',
-        driverId: 'drv-${(drvIndex + 1).toString().padLeft(3, '0')}',
-        driverName: _driverNames[drvIndex],
-        collectionLocation: _collectionZones[i % _collectionZones.length],
-        disposalLocationId: disp.id,
-        disposalLocationName: disp.name,
-        scheduledAt: scheduled,
-        startedAt: started,
-        completedAt: completed,
-        status: status,
-        instructions:
-            'Collect residential septage and dispose only at ${disp.name}.',
-        progressPercent: progress,
-        samplePhotoTitle: hasPhoto
-            ? 'Sample Disposal Photo #${1040 - i} (Demo Placeholder)'
-            : null,
-        photoTimestamp:
-            hasPhoto ? scheduled.add(const Duration(hours: 1, minutes: 25)) : null,
-        photoLat: hasPhoto ? disp.latitude + 0.0002 : null,
-        photoLng: hasPhoto ? disp.longitude - 0.0001 : null,
-        verificationStatus: verStatus,
-        verificationRemarks: verStatus == DisposalVerificationStatus.approved
-            ? 'Verified against sample log.'
-            : (verStatus == DisposalVerificationStatus.rejected
-                ? 'Photo unclear; re-verification requested.'
-                : ''),
-      );
-    });
-  }
-
-  static List<AlertModel> buildAlerts(String panchayatId) {
     final now = DateTime.now();
     return [
       TripModel(
@@ -418,8 +252,6 @@ class DemoData {
         instructions:
             'Empty septic tank (~5,000 L) and take directly to Chengalpattu plant.',
       ),
-      AlertModel(
-        id: 'alt-003',
       TripModel(
         id: 'trip-02',
         panchayatId: panchayatId,
@@ -545,17 +377,6 @@ class DemoData {
         driverName: 'Madan Kumar',
         message: 'Fitness certificate renewal due within 22 days.',
         createdAt: now.subtract(const Duration(hours: 3)),
-      ),
-      AlertModel(
-        id: 'alt-009',
-        panchayatId: panchayatId,
-        type: AlertType.paymentPending,
-        severity: AlertSeverity.warning,
-        vehicleNumber: 'TN-19-SV-1024',
-        tripCode: 'TRP-2026-1039',
-        driverName: _driverNames[23],
-        message: 'Sample UPI payment is pending confirmation.',
-        createdAt: now.subtract(const Duration(minutes: 25)),
       ),
     ];
   }
