@@ -1,7 +1,4 @@
 import 'package:admin/app.dart';
-import 'package:panchayat_admin/app.dart';
-import 'package:panchayat_admin/core/theme/app_theme.dart';
-import 'package:panchayat_admin/services/panchayat_admin_store.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -12,12 +9,6 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(const PanchayatAdminApp());
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.lightTheme(),
-        home: PanchayatAdminShell(store: PanchayatAdminStore()),
-      ),
-    );
     await tester.pumpAndSettle();
   }
 
@@ -58,13 +49,13 @@ void main() {
 
     await tester.enterText(find.byType(TextFormField).at(0), 'TN19NEW1');
     await tester.enterText(find.byType(TextFormField).at(3), 'Demo Owner');
-    await tester.enterText(find.byType(TextFormField).at(4), '9876543210');
+    await tester.enterText(find.byType(TextFormField).at(4), '+91 9876543210');
     await tester.enterText(
       find.byType(TextFormField).at(6),
       'Maraimalai Nagar',
     );
     await tester.enterText(find.byType(TextFormField).at(7), 'Demo Driver');
-    await tester.enterText(find.byType(TextFormField).at(8), '9876543211');
+    await tester.enterText(find.byType(TextFormField).at(8), '+91 9876543211');
     await tester.enterText(find.byType(TextFormField).at(9), 'Vehicle yard');
 
     await tester.tap(find.widgetWithText(ElevatedButton, 'Add Vehicle').last);

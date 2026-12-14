@@ -1,6 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
-import 'package:latlong2/latlong.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
@@ -30,7 +28,6 @@ Widget _buildDemoNotice() => Container(
 );
 
 /// Live Vehicle Monitoring dashboard (uses local demonstration coordinates only).
-/// Live Vehicle Monitoring dashboard (OpenStreetMap + Supabase Realtime when connected).
 class LiveMonitoringPage extends StatefulWidget {
   const LiveMonitoringPage({super.key, required this.store});
 
@@ -62,30 +59,6 @@ class _LiveMonitoringPageState extends State<LiveMonitoringPage> {
             ),
           ),
         ],
-      return Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(32),
-        decoration: BoxDecoration(
-          color: AppTheme.mainBackground,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppTheme.borderSubtle),
-        ),
-        child: const Column(
-          children: [
-            Icon(Icons.local_shipping_outlined,
-                size: 48, color: AppTheme.textSecondary),
-            SizedBox(height: 12),
-            Text(
-              'No active vehicles to track yet.',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-            ),
-            SizedBox(height: 4),
-            Text(
-              'Register vehicles in the Vehicles tab to see live GPS telemetry.',
-              style: TextStyle(color: AppTheme.textSecondary),
-            ),
-          ],
-        ),
       );
     }
 
@@ -106,7 +79,6 @@ class _LiveMonitoringPageState extends State<LiveMonitoringPage> {
       }
     }
 
-    final isLive = widget.store.isRemote;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -114,15 +86,13 @@ class _LiveMonitoringPageState extends State<LiveMonitoringPage> {
           width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(
-            color: isLive ? AppTheme.successGreenBg : AppTheme.warningOrangeBg,
+            color: AppTheme.warningOrangeBg,
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
               color: AppTheme.warningOrange.withValues(alpha: 0.35),
-              color: (isLive ? AppTheme.successGreen : AppTheme.warningOrange)
-                  .withValues(alpha: 0.35),
             ),
           ),
-          child: Row(
+          child: const Row(
             children: [
               Icon(
                 Icons.satellite_alt,
@@ -130,19 +100,13 @@ class _LiveMonitoringPageState extends State<LiveMonitoringPage> {
                 color: AppTheme.warningOrange,
               ),
               SizedBox(width: 10),
-                color: isLive ? AppTheme.successGreen : AppTheme.warningOrange,
-              ),
-              const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  isLive
-                      ? 'LIVE SUPABASE REALTIME GPS: Tracking incoming driver coordinates and disposal geofence compliance.'
-                      : 'DEMO MONITORING VIEW: Showing aligned Chengalpattu sample telemetry. Connect Supabase to track live Driver APK updates.',
+                  'SIMULATED MONITORING VIEW: Coordinates and telemetry shown below are local demonstration data, not live GPS tracking. Ready for Supabase Realtime + Google Maps integration.',
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
-                    color:
-                        isLive ? AppTheme.successGreen : AppTheme.warningOrange,
+                    color: AppTheme.warningOrange,
                   ),
                 ),
               ),
@@ -324,105 +288,10 @@ class _MapPlaceholderPanel extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 11,
                         color: AppTheme.textSecondary,
-          // Live OpenStreetMap View
-          ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: SizedBox(
-              height: 320,
-              width: double.infinity,
-              child: Builder(
-                builder: (context) {
-                  final center = LatLng(
-                    latitude ?? targetLocation?.latitude ?? 12.6921,
-                    longitude ?? targetLocation?.longitude ?? 79.9760,
-                  );
-                  final targetLatLng = targetLocation == null
-                      ? null
-                      : LatLng(
-                          targetLocation.latitude,
-                          targetLocation.longitude,
-                        );
-                  return FlutterMap(
-                    key: ValueKey('${vehicle.id}_${center.latitude}_${center.longitude}'),
-                    options: MapOptions(
-                      initialCenter: center,
-                      initialZoom: 13.5,
+                      ),
                     ),
-                    children: [
-                      TileLayer(
-                        urlTemplate:
-                            'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                        userAgentPackageName: 'com.chengalpattu.sewage_admin',
-                      ),
-                      if (targetLatLng != null && targetLocation != null)
-                        CircleLayer(
-                          circles: [
-                            CircleMarker(
-                              point: targetLatLng,
-                              radius: targetLocation.geofenceRadiusMeters,
-                              useRadiusInMeter: true,
-                              color: Colors.green.withValues(alpha: 0.16),
-                              borderColor: AppTheme.successGreen,
-                              borderStrokeWidth: 2,
-                            ),
-                          ],
-                        ),
-                      if (latitude != null &&
-                          longitude != null &&
-                          targetLatLng != null)
-                        PolylineLayer(
-                          polylines: [
-                            Polyline(
-                              points: [
-                                LatLng(latitude, longitude),
-                                targetLatLng,
-                              ],
-                              color: AppTheme.primaryBlue,
-                              strokeWidth: 3,
-                            ),
-                          ],
-                        ),
-                      MarkerLayer(
-                        markers: [
-                          if (latitude != null && longitude != null)
-                            Marker(
-                              point: LatLng(latitude, longitude),
-                              width: 44,
-                              height: 44,
-                              child: const Tooltip(
-                                message: 'Selected Vehicle',
-                                child: CircleAvatar(
-                                  backgroundColor: AppTheme.primaryBlue,
-                                  child: Icon(
-                                    Icons.local_shipping,
-                                    color: Colors.white,
-                                    size: 22,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          if (targetLatLng != null)
-                            Marker(
-                              point: targetLatLng,
-                              width: 36,
-                              height: 36,
-                              child: const Tooltip(
-                                message: 'Authorized Disposal Site',
-                                child: CircleAvatar(
-                                  backgroundColor: AppTheme.successGreen,
-                                  child: Icon(
-                                    Icons.flag,
-                                    color: Colors.white,
-                                    size: 18,
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ],
-                  );
-                },
+                  ],
+                ),
               ),
             ),
           ),

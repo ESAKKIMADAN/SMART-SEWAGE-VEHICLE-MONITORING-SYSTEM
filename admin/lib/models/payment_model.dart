@@ -4,13 +4,6 @@ enum PaymentMethod {
 
   const PaymentMethod(this.label);
   final String label;
-
-  static PaymentMethod fromName(String? value) {
-    return PaymentMethod.values.firstWhere(
-      (e) => e.name == value,
-      orElse: () => PaymentMethod.upi,
-    );
-  }
 }
 
 enum PaymentStatus {
@@ -20,13 +13,6 @@ enum PaymentStatus {
 
   const PaymentStatus(this.label);
   final String label;
-
-  static PaymentStatus fromName(String? value) {
-    return PaymentStatus.values.firstWhere(
-      (e) => e.name == value,
-      orElse: () => PaymentStatus.pending,
-    );
-  }
 }
 
 class PaymentModel {
@@ -57,25 +43,6 @@ class PaymentModel {
   final PaymentStatus status;
   final String referenceNumber;
   final DateTime createdAt;
-
-  factory PaymentModel.fromJson(Map<String, dynamic> json) {
-    return PaymentModel(
-      id: json['id'] as String,
-      panchayatId: json['panchayat_id'] as String,
-      tripId: json['trip_id'] as String? ?? '',
-      tripCode: json['trip_code'] as String? ?? '',
-      vehicleNumber: json['vehicle_number'] as String? ?? '',
-      disposalLocationId: json['disposal_location_id'] as String? ?? '',
-      disposalLocationName: json['disposal_location_name'] as String? ?? '',
-      amount: (json['amount'] as num?)?.toDouble() ?? 0,
-      method: PaymentMethod.fromName(json['method'] as String?),
-      status: PaymentStatus.fromName(json['status'] as String?),
-      referenceNumber: json['reference_number'] as String? ?? '',
-      createdAt: json['created_at'] != null
-          ? DateTime.parse(json['created_at'] as String)
-          : DateTime.now(),
-    );
-  }
 
   Map<String, dynamic> toJson() => {
         'id': id,

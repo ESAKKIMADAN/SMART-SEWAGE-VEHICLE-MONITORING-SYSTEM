@@ -7,13 +7,8 @@ import '../../services/panchayat_admin_store.dart';
 import '../../widgets/common_dialog.dart';
 import '../../widgets/data_table_widget.dart';
 import '../../widgets/status_badge.dart';
-import '../assignments/trip_assignment_page.dart';
-import '../photos/disposal_verification_page.dart';
 
-enum _TripSection { history, assign, verify }
-
-/// Trip History page with Trip ID / Vehicle search, Date/Driver/Status filters,
-/// plus integrated Dispatch & Disposal Verification tabs.
+/// Trip History page with Trip ID / Vehicle search and Date, Driver, Status filters.
 class TripHistoryPage extends StatefulWidget {
   const TripHistoryPage({super.key, required this.store, this.initialQuery = ''});
 
@@ -25,7 +20,6 @@ class TripHistoryPage extends StatefulWidget {
 }
 
 class _TripHistoryPageState extends State<TripHistoryPage> {
-  _TripSection _section = _TripSection.history;
   late TextEditingController _searchController;
   String? _driverFilter;
   TripStatus? _statusFilter;
@@ -63,39 +57,6 @@ class _TripHistoryPageState extends State<TripHistoryPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: SegmentedButton<_TripSection>(
-            segments: [
-              const ButtonSegment(
-                value: _TripSection.history,
-                icon: Icon(Icons.history_outlined),
-                label: Text('Trip History'),
-              ),
-              const ButtonSegment(
-                value: _TripSection.assign,
-                icon: Icon(Icons.assignment_add),
-                label: Text('Dispatch Trip'),
-              ),
-              ButtonSegment(
-                value: _TripSection.verify,
-                icon: const Icon(Icons.verified_outlined),
-                label: Text(
-                  'Verify Disposals (${widget.store.pendingVerificationCount})',
-                ),
-              ),
-            ],
-            selected: {_section},
-            onSelectionChanged: (selection) {
-              setState(() => _section = selection.first);
-            },
-          ),
-        ),
-        if (_section == _TripSection.assign)
-          TripAssignmentPage(store: widget.store)
-        else if (_section == _TripSection.verify)
-          DisposalVerificationPage(store: widget.store)
-        else ...[
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -242,7 +203,6 @@ class _TripHistoryPageState extends State<TripHistoryPage> {
             ]);
           }).toList(),
         ),
-        ],
       ],
     );
   }

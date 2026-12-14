@@ -20,73 +20,23 @@ import 'widgets/top_navigation.dart';
 
 /// Root Material 3 application widget for the Panchayat Admin Portal.
 class PanchayatAdminApp extends StatefulWidget {
-  const PanchayatAdminApp({super.key, this.store});
-
-  final PanchayatAdminStore? store;
+  const PanchayatAdminApp({super.key});
 
   @override
   State<PanchayatAdminApp> createState() => _PanchayatAdminAppState();
 }
 
 class _PanchayatAdminAppState extends State<PanchayatAdminApp> {
-  late final PanchayatAdminStore _store;
-  late final bool _ownsStore;
-
-  @override
-  void initState() {
-    super.initState();
-    _ownsStore = widget.store == null;
-    _store = widget.store ?? PanchayatAdminStore();
-  }
-
-  @override
-  void dispose() {
-    if (_ownsStore) {
-      _store.dispose();
-    }
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: AppConstants.appName,
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.lightTheme(),
-      home: AnimatedBuilder(
-        animation: _store,
-        builder: (context, _) {
-          if (!_store.isSignedIn) {
-            return AdminLoginPage(store: _store);
-          }
-          return PanchayatAdminShell(store: _store);
-        },
-      ),
-    );
-  }
-}
-
-/// Reusable authenticated shell for Panchayat Admin (used standalone or inside Web Gate).
-class PanchayatAdminShell extends StatefulWidget {
-  const PanchayatAdminShell({
-    super.key,
-    required this.store,
-    this.onLoggedOut,
-  });
-
-  final PanchayatAdminStore store;
-  final Future<void> Function()? onLoggedOut;
-
-  @override
-  State<PanchayatAdminShell> createState() => _PanchayatAdminShellState();
-}
-
-class _PanchayatAdminShellState extends State<PanchayatAdminShell> {
+  final PanchayatAdminStore _store = PanchayatAdminStore();
   AppRoute _selectedRoute = AppRoute.dashboard;
   String _quickSearchQuery = '';
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
-  PanchayatAdminStore get _store => widget.store;
+  @override
+  void dispose() {
+    _store.dispose();
+    super.dispose();
+  }
 
   void _navigateTo(AppRoute route, {String searchQuery = ''}) {
     setState(() {
@@ -114,12 +64,13 @@ class _PanchayatAdminShellState extends State<PanchayatAdminShell> {
       confirmLabel: 'Logout',
     );
     if (ok && context.mounted) {
-      await _store.signOut();
-      if (widget.onLoggedOut != null) {
-        await widget.onLoggedOut!();
-      } else if (mounted) {
-        _navigateTo(AppRoute.dashboard);
-      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+              'Demo session ended. Real sign-out will use Supabase Auth once connected.'),
+        ),
+      );
+      _navigateTo(AppRoute.dashboard);
     }
   }
 
@@ -197,19 +148,14 @@ class _PanchayatAdminShellState extends State<PanchayatAdminShell> {
                           child: _buildActivePage(),
                         ),
                       ),
-                    Expanded(
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.all(AppConstants.pagePadding),
-                        child: _buildActivePage(),
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            ],
-          ),
-        );
-      },
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }

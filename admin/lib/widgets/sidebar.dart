@@ -4,7 +4,7 @@ import '../core/constants/app_constants.dart';
 import '../core/routing/app_routes.dart';
 import '../core/theme/app_theme.dart';
 
-/// Clean white + very light green navigation sidebar matched to the Vehicle App.
+/// Dark navy blue navigation sidebar (reused in Drawer on smaller screens).
 class AdminSidebar extends StatelessWidget {
   const AdminSidebar({
     super.key,
@@ -23,43 +23,31 @@ class AdminSidebar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: AppConstants.sidebarWidth,
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(
-          right: BorderSide(color: AppTheme.borderSubtle),
-        ),
-      ),
+      color: AppTheme.navySidebar,
       child: SafeArea(
         child: Column(
           children: [
             Container(
-              padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
+              padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
               decoration: const BoxDecoration(
-                color: Colors.white,
+                color: AppTheme.navySidebarDark,
                 border: Border(
-                  bottom: BorderSide(color: AppTheme.borderSubtle),
+                  bottom: BorderSide(color: Color(0xFF1E3A5F)),
                 ),
               ),
               child: Row(
                 children: [
                   Container(
-                    width: 40,
-                    height: 40,
-                    padding: const EdgeInsets.all(5),
+                    width: 38,
+                    height: 38,
                     decoration: BoxDecoration(
-                      color: AppTheme.lightGreenCard,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppTheme.lightGreenBorder),
+                      color: AppTheme.primaryBlue,
+                      borderRadius: BorderRadius.circular(10),
                     ),
-                    child: Image.asset(
-                      'assets/images/tn_logo.png',
-                      package: 'panchayat_admin',
-                      fit: BoxFit.contain,
-                      errorBuilder: (_, _, _) => const Icon(
-                        Icons.water_drop_outlined,
-                        color: AppTheme.logoGreen,
-                        size: 22,
-                      ),
+                    child: const Icon(
+                      Icons.water_drop_outlined,
+                      color: Colors.white,
+                      size: 22,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -70,19 +58,19 @@ class AdminSidebar extends StatelessWidget {
                         Text(
                           AppConstants.appShortName,
                           style: TextStyle(
-                            color: AppTheme.blackText,
-                            fontSize: 15.5,
+                            color: Colors.white,
+                            fontSize: 15,
                             fontWeight: FontWeight.w700,
-                            letterSpacing: 0.4,
+                            letterSpacing: 0.6,
                           ),
                         ),
                         SizedBox(height: 2),
                         Text(
                           'Panchayat Admin',
                           style: TextStyle(
-                            color: AppTheme.logoGreen,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF94A3B8),
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w500,
                           ),
                         ),
                       ],
@@ -93,41 +81,30 @@ class AdminSidebar extends StatelessWidget {
             ),
             Expanded(
               child: ListView.builder(
-                padding:
-                    const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
+                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
                 itemCount: AppRoute.values.length,
                 itemBuilder: (context, index) {
                   final route = AppRoute.values[index];
                   final isSelected = route == selectedRoute;
                   final badgeCount =
                       route == AppRoute.alerts ? activeAlertCount : 0;
-                  final badgeCount = switch (route) {
-                    AppRoute.alerts => activeAlertCount,
-                    AppRoute.tripHistory => pendingVerificationCount,
-                    _ => 0,
-                  };
 
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 4),
                     child: Material(
                       color: isSelected
-                          ? AppTheme.lightGreenCard
+                          ? AppTheme.navySidebarHighlight
                           : Colors.transparent,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(24),
-                        side: isSelected
-                            ? const BorderSide(color: AppTheme.lightGreenBorder)
-                            : BorderSide.none,
-                      ),
+                      borderRadius: BorderRadius.circular(8),
                       child: InkWell(
-                        borderRadius: BorderRadius.circular(24),
+                        borderRadius: BorderRadius.circular(8),
                         onTap: () {
                           onSelectRoute(route);
                           if (isDrawer) Navigator.of(context).pop();
                         },
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
+                            horizontal: 12,
                             vertical: 10,
                           ),
                           child: Row(
@@ -136,8 +113,8 @@ class AdminSidebar extends StatelessWidget {
                                 isSelected ? route.selectedIcon : route.icon,
                                 size: 19,
                                 color: isSelected
-                                    ? AppTheme.logoGreen
-                                    : AppTheme.subtleLabel,
+                                    ? Colors.white
+                                    : const Color(0xFFCBD5E1),
                               ),
                               const SizedBox(width: 12),
                               Expanded(
@@ -147,12 +124,12 @@ class AdminSidebar extends StatelessWidget {
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     color: isSelected
-                                        ? AppTheme.blackText
-                                        : AppTheme.subtleLabel,
+                                        ? Colors.white
+                                        : const Color(0xFFCBD5E1),
                                     fontSize: 13.5,
                                     fontWeight: isSelected
-                                        ? FontWeight.w700
-                                        : FontWeight.w500,
+                                        ? FontWeight.w600
+                                        : FontWeight.w400,
                                   ),
                                 ),
                               ),
@@ -190,24 +167,20 @@ class AdminSidebar extends StatelessWidget {
               padding: const EdgeInsets.all(14),
               decoration: const BoxDecoration(
                 border: Border(
-                  top: BorderSide(color: AppTheme.borderSubtle),
+                  top: BorderSide(color: Color(0xFF1E3A5F)),
                 ),
               ),
               child: const Row(
                 children: [
-                  Icon(
-                    Icons.verified_user_outlined,
-                    size: 16,
-                    color: AppTheme.logoGreen,
-                  ),
+                  Icon(Icons.shield_outlined,
+                      size: 16, color: Color(0xFF94A3B8)),
                   SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'TN Govt Portal Theme',
+                      'Demo Mode • Local Data',
                       style: TextStyle(
-                        color: AppTheme.subtleLabel,
+                        color: Color(0xFF94A3B8),
                         fontSize: 11.5,
-                        fontWeight: FontWeight.w500,
                       ),
                     ),
                   ),
