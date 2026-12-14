@@ -68,6 +68,26 @@ class DisposalLocationModel {
     );
   }
 
+  factory DisposalLocationModel.fromJson(Map<String, dynamic> json) {
+    return DisposalLocationModel(
+      id: json['id'] as String,
+      panchayatId: json['panchayat_id'] as String,
+      name: json['name'] as String,
+      address: json['address'] as String? ?? '',
+      latitude: (json['latitude'] as num).toDouble(),
+      longitude: (json['longitude'] as num).toDouble(),
+      geofenceRadiusMeters:
+          (json['geofence_radius_meters'] as num?)?.toDouble() ?? 150,
+      contactPerson: json['contact_person'] as String? ?? '',
+      contactNumber: json['contact_number'] as String? ?? '',
+      isOperational: json['is_operational'] as bool? ?? true,
+      instructions: json['instructions'] as String? ?? '',
+      loginId: json['login_id'] as String? ?? '',
+      loginEnabled: json['login_enabled'] as bool? ?? true,
+      passwordResetRequired: json['password_reset_required'] as bool? ?? false,
+    );
+  }
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'panchayat_id': panchayatId,

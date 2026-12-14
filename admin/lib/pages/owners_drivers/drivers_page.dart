@@ -82,6 +82,13 @@ class _DriversPageState extends State<DriversPage> {
                           setState(() => _statusFilter = status),
                       itemBuilder: (context) => [
                         const PopupMenuItem(value: null, child: Text('All')),
+                    child: DropdownButtonFormField<DriverEmploymentStatus?>(
+                      initialValue: _statusFilter,
+                      isExpanded: true,
+                      decoration: const InputDecoration(labelText: 'Status'),
+                      items: [
+                        const DropdownMenuItem(
+                            value: null, child: Text('All Statuses')),
                         ...DriverEmploymentStatus.values.map(
                           (status) => PopupMenuItem(
                             value: status,
@@ -319,6 +326,9 @@ class _DriversPageState extends State<DriversPage> {
     final licenceCtrl = TextEditingController(
       text: existing?.licenceNumber ?? '',
     );
+    final licenceCtrl =
+        TextEditingController(text: existing?.licenceNumber ?? '');
+    final pinCtrl = TextEditingController(text: existing?.loginPin ?? '');
     var licenceExpiry =
         existing?.licenceExpiry ??
         DateTime.now().add(const Duration(days: 365));
@@ -374,6 +384,24 @@ class _DriversPageState extends State<DriversPage> {
                       validator: (v) => (v == null || v.trim().isEmpty)
                           ? 'Licence number is required'
                           : null,
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: pinCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        labelText: existing == null
+                            ? 'Driver APK Login PIN (default 1234)'
+                            : 'Driver APK Login PIN (leave blank to keep)',
+                        hintText: '1234',
+                      ),
+                      validator: (v) {
+                        final trimmed = (v ?? '').trim();
+                        if (trimmed.isNotEmpty && trimmed.length < 4) {
+                          return 'PIN must be at least 4 characters';
+                        }
+                        return null;
+                      },
                     ),
                     const SizedBox(height: 12),
                     OutlinedButton.icon(
@@ -450,16 +478,24 @@ class _DriversPageState extends State<DriversPage> {
                     : widget.store.vehicles.firstWhere(
                         (v) => v.id == selectedVehicleId,
                       );
+                    : widget.store.vehicles
+                        .firstWhere((v) => v.id == selectedVehicleId);
+                final pinText = pinCtrl.text.trim();
+                final resolvedPin = pinText.isNotEmpty
+                    ? pinText
+                    : (existing == null ? '1234' : existing.loginPin);
                 final model = DriverModel(
                   id:
                       existing?.id ??
                       'drv-${DateTime.now().millisecondsSinceEpoch}',
+                  authUserId: existing?.authUserId,
                   panchayatId: widget.store.panchayatId,
                   name: nameCtrl.text.trim(),
                   mobileNumber: phoneCtrl.text.trim(),
                   email: emailCtrl.text.trim(),
                   licenceNumber: licenceCtrl.text.trim().toUpperCase(),
                   licenceExpiry: licenceExpiry,
+                  loginPin: resolvedPin,
                   assignedVehicleId: veh?.id,
                   assignedVehicleNumber: veh?.registrationNumber,
                   employmentStatus: empStatus,

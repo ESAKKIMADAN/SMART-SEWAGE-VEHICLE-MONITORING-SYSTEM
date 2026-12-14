@@ -6,19 +6,20 @@ class AppConstants {
   static const String appShortName = 'SSVMS';
   static const String portalSubtitle = 'PANCHAYAT ADMINISTRATION PORTAL';
   static const String demoBannerText =
-      'DEMONSTRATION MODE — Showing local sample data. Not connected to live GPS or Supabase.';
+      'DEMO MODE — Showing aligned Chengalpattu sample data. Connect Supabase in Settings to sync live.';
 
-  // Default Panchayat context (scoped for multi-Panchayat / RLS readiness)
-  static const String defaultPanchayatId = 'panchayat-tn-001';
-  static const String defaultPanchayatName = 'Maraimalai Nagar Panchayat';
-  static const String defaultPanchayatCode = 'DEMO-CGL-MMN-001';
+  // Aligned Chengalpattu Panchayat ID across Driver, Admin & Super Admin.
+  static const String defaultPanchayatId = 'chengalpattu-panchayat-01';
+  static const String defaultPanchayatName =
+      'Chengalpattu / Maraimalai Nagar Panchayat';
+  static const String defaultPanchayatCode = 'CGL-MMN-001';
   static const String defaultDistrict = 'Chengalpattu District, Tamil Nadu';
 
-  // Default Administrator Profile (UI display only; no auth secrets)
+  // Default Administrator Profile
   static const String defaultAdminId = 'admin-santhosh-01';
   static const String defaultAdminName = 'Santhosh Kumar';
   static const String defaultAdminRole = 'Panchayat Administrator';
-  static const String defaultAdminEmail = 'admin@maraimalainagar.example';
+  static const String defaultAdminEmail = 'admin@chengalpattu.gov.in';
   static const String defaultAdminPhone = '+91 94430 11204';
 
   // Responsive layout breakpoints

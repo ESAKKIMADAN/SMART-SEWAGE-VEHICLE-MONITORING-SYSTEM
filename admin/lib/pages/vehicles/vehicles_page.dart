@@ -639,6 +639,21 @@ class _VehiclesPageState extends State<VehiclesPage> {
                   name: driverNameCtrl.text.trim(),
                   mobileNumber: driverPhoneCtrl.text.trim(),
                   email: existingDriver?.email ?? '',
+                final regUpper = regCtrl.text.trim().toUpperCase();
+                final regSlug = regUpper
+                    .toLowerCase()
+                    .replaceAll(RegExp(r'[^a-z0-9]'), '');
+                final fallbackEmail =
+                    '${regSlug.isEmpty ? driverId : regSlug}@driver.ssvms.local';
+                final driver = DriverModel(
+                  id: driverId,
+                  authUserId: existingDriver?.authUserId,
+                  panchayatId: widget.store.panchayatId,
+                  name: driverNameCtrl.text.trim(),
+                  mobileNumber: driverPhoneCtrl.text.trim(),
+                  email: (existingDriver?.email.trim().isNotEmpty ?? false)
+                      ? existingDriver!.email
+                      : fallbackEmail,
                   licenceNumber:
                       existingDriver?.licenceNumber ?? 'NOT-PROVIDED',
                   licenceExpiry:
@@ -646,6 +661,9 @@ class _VehiclesPageState extends State<VehiclesPage> {
                       DateTime.now().add(const Duration(days: 365)),
                   assignedVehicleId: vehicleId,
                   assignedVehicleNumber: regCtrl.text.trim().toUpperCase(),
+                  loginPin: existingDriver?.loginPin ?? '1234',
+                  assignedVehicleId: vehicleId,
+                  assignedVehicleNumber: regUpper,
                   employmentStatus:
                       existingDriver?.employmentStatus ??
                       DriverEmploymentStatus.active,

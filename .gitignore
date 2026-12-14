@@ -1,0 +1,3 @@
+# Local environment secrets (Supabase URL & keys)
+.env
+*.env.local

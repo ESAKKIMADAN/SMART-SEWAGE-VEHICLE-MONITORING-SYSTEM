@@ -8,6 +8,13 @@ enum VehicleStatus {
 
   const VehicleStatus(this.label);
   final String label;
+
+  static VehicleStatus fromName(String? value) {
+    return VehicleStatus.values.firstWhere(
+      (e) => e.name == value,
+      orElse: () => VehicleStatus.available,
+    );
+  }
 }
 
 /// Vehicle entity scoped by [panchayatId] for multi-Panchayat / RLS readiness.
@@ -120,6 +127,41 @@ class VehicleModel {
       loginEnabled: loginEnabled ?? this.loginEnabled,
       passwordResetRequired:
           passwordResetRequired ?? this.passwordResetRequired,
+    );
+  }
+
+  factory VehicleModel.fromJson(Map<String, dynamic> json) {
+    return VehicleModel(
+      id: json['id'] as String,
+      panchayatId: json['panchayat_id'] as String,
+      registrationNumber: json['registration_number'] as String,
+      vehicleType: json['vehicle_type'] as String? ?? 'Vacuum Suction Tanker',
+      capacityLitres: (json['capacity_litres'] as num?)?.toInt() ?? 5000,
+      ownerId: json['owner_id'] as String? ?? '',
+      ownerName: json['owner_name'] as String? ?? '',
+      ownerPhone: json['owner_phone'] as String? ?? '',
+      ownerEmail: json['owner_email'] as String? ?? '',
+      ownerAddress: json['owner_address'] as String? ?? '',
+      driverName: json['driver_name'] as String? ??
+          (json['assigned_driver_name'] as String? ?? ''),
+      driverPhone: json['driver_phone'] as String? ?? '',
+      parkingLocation: json['parking_location'] as String? ?? '',
+      assignedDriverId: json['assigned_driver_id'] as String?,
+      assignedDriverName: json['assigned_driver_name'] as String?,
+      insuranceExpiry: json['insurance_expiry'] != null
+          ? DateTime.parse(json['insurance_expiry'] as String)
+          : DateTime.now().add(const Duration(days: 90)),
+      fitnessExpiry: json['fitness_expiry'] != null
+          ? DateTime.parse(json['fitness_expiry'] as String)
+          : DateTime.now().add(const Duration(days: 90)),
+      status: VehicleStatus.fromName(json['status'] as String?),
+      lastKnownLat: (json['last_known_lat'] as num?)?.toDouble(),
+      lastKnownLng: (json['last_known_lng'] as num?)?.toDouble(),
+      lastLocationUpdate: json['last_location_update'] != null
+          ? DateTime.parse(json['last_location_update'] as String)
+          : null,
+      loginEnabled: json['login_enabled'] as bool? ?? true,
+      passwordResetRequired: json['password_reset_required'] as bool? ?? false,
     );
   }
 

@@ -1,0 +1,38 @@
+name: ssvms_web_gate
+description: "Smart Sewage Vehicle Monitoring System — Unified Web Gate for Super Admin and Panchayat Admins."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.1.0
+  cupertino_icons: ^1.0.8
+  supabase_flutter: ^2.18.3
+  shared_preferences: ^2.5.6
+  panchayat_admin:
+    path: ../admin
+  super_admin:
+    path: ../super_admin
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/images/tn_logo.png
+  fonts:
+    - family: Google Sans
+      fonts:
+        - asset: assets/fonts/GoogleSans-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/GoogleSans-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/GoogleSans-Bold.ttf
+          weight: 700

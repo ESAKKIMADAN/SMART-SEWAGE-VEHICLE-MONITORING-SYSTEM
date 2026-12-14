@@ -42,6 +42,19 @@ class OwnerModel {
     );
   }
 
+  factory OwnerModel.fromJson(Map<String, dynamic> json) {
+    return OwnerModel(
+      id: json['id'] as String,
+      panchayatId: json['panchayat_id'] as String,
+      name: json['name'] as String,
+      mobileNumber: json['mobile_number'] as String? ?? '',
+      email: json['email'] as String? ?? '',
+      address: json['address'] as String? ?? '',
+      registrationDetails: json['registration_details'] as String? ?? '',
+      isActive: json['is_active'] as bool? ?? true,
+    );
+  }
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'panchayat_id': panchayatId,

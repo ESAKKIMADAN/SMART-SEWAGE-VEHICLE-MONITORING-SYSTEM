@@ -1,4 +1,7 @@
 import 'package:admin/app.dart';
+import 'package:panchayat_admin/app.dart';
+import 'package:panchayat_admin/core/theme/app_theme.dart';
+import 'package:panchayat_admin/services/panchayat_admin_store.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -9,6 +12,12 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(const PanchayatAdminApp());
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme(),
+        home: PanchayatAdminShell(store: PanchayatAdminStore()),
+      ),
+    );
     await tester.pumpAndSettle();
   }
 

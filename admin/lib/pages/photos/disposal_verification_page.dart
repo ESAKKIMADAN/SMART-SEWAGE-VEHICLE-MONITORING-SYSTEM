@@ -166,56 +166,139 @@ class _DisposalVerificationPageState extends State<DisposalVerificationPage> {
   }
 
   void _showPhotoDialog(BuildContext context, TripModel t) {
+    final photoUrl = t.disposalPhotoUrl ?? '';
+    final isLiveScanner = photoUrl.startsWith('live-scanner://');
+
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Disposal Photo — ${t.tripCode}'),
+        title: Text('Disposal Verification — ${t.tripCode}'),
         content: SizedBox(
           width: 480,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                height: 210,
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  color: AppTheme.contentSectionBg,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppTheme.borderSubtle),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(Icons.image_outlined,
-                        size: 48, color: AppTheme.primaryBlue),
-                    const SizedBox(height: 8),
-                    Text(
-                      t.samplePhotoTitle ?? 'Sample Disposal Photo',
-                      style: const TextStyle(fontWeight: FontWeight.w600),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (isLiveScanner)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: AppTheme.successGreenBg,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: AppTheme.successGreen.withValues(alpha: 0.4),
+                      ),
                     ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      '(Sample placeholder — Supabase Storage will render uploaded image)',
-                      style: TextStyle(
-                          fontSize: 11.5, color: AppTheme.textSecondary),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Row(
+                          children: [
+                            Icon(
+                              Icons.qr_code_scanner,
+                              color: AppTheme.successGreen,
+                              size: 24,
+                            ),
+                            SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Verified via Live Camera ML + Plate Scanner (No Upload)',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  color: AppTheme.successGreen,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text('Matched Plate: ${t.vehicleNumber}'),
+                        if (t.mlLabels.isNotEmpty)
+                          Text('ML Labels: ${t.mlLabels}'),
+                        if (t.mlConfidence > 0)
+                          Text(
+                            'Confidence: ${(t.mlConfidence * 100).round()}%',
+                          ),
+                      ],
                     ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text('Location: ${t.disposalLocationName}'),
-              Text(
-                  'Timestamp: ${t.photoTimestamp != null ? AppFormatters.formatDateTime(t.photoTimestamp!) : 'N/A'}'),
-              Text(
-                  'Coordinates (Demo): ${t.photoLat?.toStringAsFixed(4)}, ${t.photoLng?.toStringAsFixed(4)}'),
-              if (t.verificationRemarks.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text('Remarks: ${t.verificationRemarks}',
-                      style: const TextStyle(fontWeight: FontWeight.w600)),
-                ),
-            ],
+                  )
+                else if (photoUrl.startsWith('http') ||
+                    (widget.store.isRemote && photoUrl.isNotEmpty))
+                  FutureBuilder<String?>(
+                    future: photoUrl.startsWith('http')
+                        ? Future.value(photoUrl)
+                        : widget.store.signedPhotoUrl(photoUrl),
+                    builder: (_, snap) {
+                      if (snap.connectionState != ConnectionState.done) {
+                        return const SizedBox(
+                          height: 180,
+                          child: Center(child: CircularProgressIndicator()),
+                        );
+                      }
+                      final signed = snap.data;
+                      if (signed == null) {
+                        return const Text('Photo unavailable.');
+                      }
+                      return ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: Image.network(
+                          signed,
+                          height: 220,
+                          width: double.infinity,
+                          fit: BoxFit.cover,
+                        ),
+                      );
+                    },
+                  )
+                else
+                  Container(
+                    height: 180,
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      color: AppTheme.contentSectionBg,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppTheme.borderSubtle),
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(
+                          Icons.verified_outlined,
+                          size: 44,
+                          color: AppTheme.primaryBlue,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          t.samplePhotoTitle ?? 'Disposal Record',
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                      ],
+                    ),
+                  ),
+                const SizedBox(height: 12),
+                Text('Location: ${t.disposalLocationName}'),
+                Text(
+                    'Timestamp: ${t.photoTimestamp != null ? AppFormatters.formatDateTime(t.photoTimestamp!) : 'N/A'}'),
+                Text(
+                    'GPS Coordinates: ${t.photoLat?.toStringAsFixed(5) ?? 'N/A'}, ${t.photoLng?.toStringAsFixed(5) ?? 'N/A'}'),
+                if (t.mlVerified)
+                  Text(
+                    'ML Check: Passed (${t.mlLabels.isEmpty ? t.vehicleNumber : t.mlLabels})',
+                    style: const TextStyle(
+                      color: AppTheme.successGreen,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                if (t.verificationRemarks.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text('Remarks: ${t.verificationRemarks}',
+                        style: const TextStyle(fontWeight: FontWeight.w600)),
+                  ),
+              ],
+            ),
           ),
         ),
         actions: [
