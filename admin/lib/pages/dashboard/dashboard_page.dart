@@ -78,12 +78,12 @@ class _DashboardPageState extends State<DashboardPage> {
         ),
         const SizedBox(height: 18),
 
-        // 8 KPI Summary Cards
+        // Documented admin dashboard metrics.
         LayoutBuilder(
           builder: (context, constraints) {
             final width = constraints.maxWidth;
             final crossAxisCount = width >= 1100
-                ? 4
+                ? 3
                 : (width >= 680 ? 2 : 1);
             return GridView.count(
               crossAxisCount: crossAxisCount,
@@ -91,66 +91,43 @@ class _DashboardPageState extends State<DashboardPage> {
               physics: const NeverScrollableScrollPhysics(),
               crossAxisSpacing: 14,
               mainAxisSpacing: 14,
-              childAspectRatio: crossAxisCount == 1 ? 3.5 : 2.35,
+              childAspectRatio: crossAxisCount == 1 ? 3.5 : 2.6,
               children: [
                 StatCard(
                   title: 'Total Vehicles',
                   value: '${store.totalVehiclesCount}',
                   icon: Icons.local_shipping_outlined,
                   accentColor: AppTheme.primaryBlue,
-                  subtitle: 'Sample fleet (expandable)',
-                  onTap: () => widget.onNavigate(AppRoute.vehicles),
+                  subtitle: 'Registered vehicle logins',
+                  onTap: () => widget.onNavigate(AppRoute.fleetManagement),
                 ),
                 StatCard(
-                  title: 'Active Vehicles',
-                  value: '${store.activeVehiclesCount}',
-                  icon: Icons.directions_run_outlined,
-                  accentColor: AppTheme.warningOrange,
-                  subtitle: 'Assigned or on trip',
-                  onTap: () => widget.onNavigate(AppRoute.liveMonitoring),
-                ),
-                StatCard(
-                  title: 'Available Vehicles',
-                  value: '${store.availableVehiclesCount}',
-                  icon: Icons.check_circle_outline,
-                  accentColor: AppTheme.successGreen,
-                  subtitle: 'Ready for dispatch',
-                  onTap: () => widget.onNavigate(AppRoute.tripAssignment),
-                ),
-                StatCard(
-                  title: 'Total Drivers',
-                  value: '${store.totalDriversCount}',
-                  icon: Icons.badge_outlined,
-                  accentColor: AppTheme.infoBlue,
-                  subtitle: 'Registered operators',
-                  onTap: () => widget.onNavigate(AppRoute.drivers),
-                ),
-                StatCard(
-                  title: 'Ongoing Trips',
+                  title: 'Active Trips',
                   value: '${store.ongoingTripsCount}',
                   icon: Icons.route_outlined,
                   accentColor: AppTheme.warningOrange,
-                  subtitle: 'In-progress collections',
-                  onTap: () => widget.onNavigate(AppRoute.tripAssignment),
-                ),
-                StatCard(
-                  title: 'Completed Trips',
-                  value: '${store.completedTripsCount}',
-                  icon: Icons.task_alt_outlined,
-                  accentColor: AppTheme.successGreen,
-                  subtitle: 'Sample historical total',
+                  subtitle: 'View-only live trip status',
                   onTap: () => widget.onNavigate(AppRoute.tripHistory),
                 ),
                 StatCard(
-                  title: 'Pending Disposal Verification',
-                  value: '${store.pendingVerificationCount}',
-                  icon: Icons.verified_outlined,
-                  accentColor: AppTheme.warningOrange,
-                  subtitle: 'Awaiting photo review',
-                  onTap: () => widget.onNavigate(AppRoute.disposalVerification),
+                  title: 'Completed Trips Today',
+                  value: '${store.completedTripsTodayCount}',
+                  icon: Icons.task_alt_outlined,
+                  accentColor: AppTheme.successGreen,
+                  subtitle: 'Based on completion time',
+                  onTap: () => widget.onNavigate(AppRoute.tripHistory),
                 ),
                 StatCard(
-                  title: 'Active Alerts',
+                  title: 'Payments Today',
+                  value: '${store.paymentsTodayCount}',
+                  icon: Icons.payments_outlined,
+                  accentColor: AppTheme.infoBlue,
+                  subtitle:
+                      'Paid total Rs. ${store.paymentsTodayTotal.toStringAsFixed(0)}',
+                  onTap: () => widget.onNavigate(AppRoute.payments),
+                ),
+                StatCard(
+                  title: 'Open Alerts',
                   value: '${store.activeAlertsCount}',
                   icon: Icons.notifications_active_outlined,
                   accentColor: AppTheme.criticalRed,
@@ -186,24 +163,19 @@ class _DashboardPageState extends State<DashboardPage> {
                 ),
               ),
               ElevatedButton.icon(
-                onPressed: () => widget.onNavigate(AppRoute.vehicles),
+                onPressed: () => widget.onNavigate(AppRoute.fleetManagement),
                 icon: const Icon(Icons.add, size: 18),
                 label: const Text('Add Vehicle'),
               ),
               ElevatedButton.icon(
-                onPressed: () => widget.onNavigate(AppRoute.drivers),
-                icon: const Icon(Icons.person_add_outlined, size: 18),
-                label: const Text('Add Driver'),
-              ),
-              ElevatedButton.icon(
                 onPressed: () => widget.onNavigate(AppRoute.disposalLocations),
                 icon: const Icon(Icons.add_location_alt_outlined, size: 18),
-                label: const Text('Add Disposal Point'),
+                label: const Text('Manage FSTPs'),
               ),
               OutlinedButton.icon(
-                onPressed: () => widget.onNavigate(AppRoute.tripAssignment),
-                icon: const Icon(Icons.assignment_add, size: 18),
-                label: const Text('Assign Trip'),
+                onPressed: () => widget.onNavigate(AppRoute.payments),
+                icon: const Icon(Icons.receipt_long_outlined, size: 18),
+                label: const Text('View Payments'),
               ),
             ],
           ),
@@ -567,40 +539,35 @@ class _TripStatisticsCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            width: double.infinity,
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 12,
-              runSpacing: 10,
-              children: [
-                const Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Trip Statistics',
-                      style:
-                          TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
-                    ),
-                    SizedBox(height: 2),
-                    Text(
-                      'Completed sewage collection & disposal trips',
-                      style:
-                          TextStyle(fontSize: 12, color: AppTheme.textSecondary),
-                    ),
-                  ],
-                ),
-                SegmentedButton<bool>(
-                  segments: const [
-                    ButtonSegment(value: false, label: Text('Daily')),
-                    ButtonSegment(value: true, label: Text('Weekly')),
-                  ],
-                  selected: {showWeekly},
-                  onSelectionChanged: (set) => onToggle(set.first),
-                ),
-              ],
-            ),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            runSpacing: 8,
+            children: [
+              const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Trip Statistics (Sample Data)',
+                    style:
+                        TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
+                  ),
+                  SizedBox(height: 2),
+                  Text(
+                    'Completed sewage collection & disposal trips',
+                    style:
+                        TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                  ),
+                ],
+              ),
+              SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(value: false, label: Text('Daily')),
+                  ButtonSegment(value: true, label: Text('Weekly')),
+                ],
+                selected: {showWeekly},
+                onSelectionChanged: (set) => onToggle(set.first),
+              ),
+            ],
           ),
           const SizedBox(height: 18),
           SizedBox(

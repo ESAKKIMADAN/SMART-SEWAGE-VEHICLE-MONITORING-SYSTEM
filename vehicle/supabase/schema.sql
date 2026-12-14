@@ -46,8 +46,20 @@ create table if not exists public.vehicles (
   status text not null default 'available',
   last_known_lat double precision,
   last_known_lng double precision,
-  last_location_update timestamptz
+  last_location_update timestamptz,
+  owner_address text not null default '',
+  driver_name text not null default '',
+  driver_phone text not null default '',
+  parking_location text not null default '',
+  login_enabled boolean not null default true,
+  password_reset_required boolean not null default false
 );
+alter table public.vehicles add column if not exists owner_address text not null default '';
+alter table public.vehicles add column if not exists driver_name text not null default '';
+alter table public.vehicles add column if not exists driver_phone text not null default '';
+alter table public.vehicles add column if not exists parking_location text not null default '';
+alter table public.vehicles add column if not exists login_enabled boolean not null default true;
+alter table public.vehicles add column if not exists password_reset_required boolean not null default false;
 
 -- 4. Drivers
 create table if not exists public.drivers (
@@ -77,8 +89,14 @@ create table if not exists public.disposal_locations (
   contact_person text not null,
   contact_number text not null,
   is_operational boolean not null default true,
-  instructions text not null default ''
+  instructions text not null default '',
+  login_id text not null default '',
+  login_enabled boolean not null default true,
+  password_reset_required boolean not null default false
 );
+alter table public.disposal_locations add column if not exists login_id text not null default '';
+alter table public.disposal_locations add column if not exists login_enabled boolean not null default true;
+alter table public.disposal_locations add column if not exists password_reset_required boolean not null default false;
 
 -- 6. Trips (7-stage lifecycle)
 create table if not exists public.trips (
@@ -148,6 +166,24 @@ create table if not exists public.alerts (
   resolution_remarks text not null default '',
   resolved_at timestamptz
 );
+
+-- 9. Payments (read-only ledger in Admin / synced from trips)
+create table if not exists public.payments (
+  id text primary key,
+  panchayat_id text not null references public.panchayats(id),
+  trip_id text not null references public.trips(id),
+  trip_code text not null default '',
+  vehicle_number text not null default '',
+  disposal_location_id text not null default '',
+  disposal_location_name text not null default '',
+  amount double precision not null default 0,
+  method text not null default 'upi',
+  status text not null default 'pending',
+  reference_number text not null default '',
+  created_at timestamptz not null default now()
+);
+create index if not exists idx_payments_panchayat on public.payments(panchayat_id, created_at desc);
+alter table public.payments enable row level security;
 
 -- Indexes for common queries
 create index if not exists idx_owners_panchayat on public.owners(panchayat_id);

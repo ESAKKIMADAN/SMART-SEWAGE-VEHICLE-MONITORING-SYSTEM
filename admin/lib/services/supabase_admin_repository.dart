@@ -5,6 +5,7 @@ import '../models/alert_model.dart';
 import '../models/disposal_location_model.dart';
 import '../models/driver_model.dart';
 import '../models/owner_model.dart';
+import '../models/payment_model.dart';
 import '../models/trip_model.dart';
 import '../models/vehicle_model.dart';
 import 'admin_backend_repository.dart';
@@ -149,6 +150,18 @@ class SupabaseAdminRepository implements AdminBackendRepository {
             .map((e) => Map<String, dynamic>.from(e as Map))
             .toList();
 
+    List<PaymentModel> payments = const [];
+    try {
+      final rawPayments = await _client
+          .from('payments')
+          .select()
+          .eq('panchayat_id', _panchayatId)
+          .order('created_at', ascending: false);
+      payments = mapList(rawPayments).map(PaymentModel.fromJson).toList();
+    } catch (_) {
+      // Payments table is optional until latest SQL migration is applied.
+    }
+
     return AdminBundle(
       panchayatId: _panchayatId,
       panchayatName:
@@ -170,6 +183,7 @@ class SupabaseAdminRepository implements AdminBackendRepository {
       disposalLocations:
           mapList(results[3]).map(DisposalLocationModel.fromJson).toList(),
       trips: mapList(results[4]).map(TripModel.fromJson).toList(),
+      payments: payments,
       alerts: mapList(results[5]).map(AlertModel.fromJson).toList(),
     );
   }
@@ -181,7 +195,20 @@ class SupabaseAdminRepository implements AdminBackendRepository {
 
   @override
   Future<void> upsertVehicle(VehicleModel vehicle) async {
-    await _client.from('vehicles').upsert(vehicle.toJson());
+    final payload = vehicle.toJson();
+    try {
+      await _client.from('vehicles').upsert(payload);
+    } on PostgrestException {
+      // Fallback if remote schema has not yet added extended Santhosh vehicle columns.
+      final corePayload = Map<String, dynamic>.from(payload)
+        ..remove('owner_address')
+        ..remove('driver_name')
+        ..remove('driver_phone')
+        ..remove('parking_location')
+        ..remove('login_enabled')
+        ..remove('password_reset_required');
+      await _client.from('vehicles').upsert(corePayload);
+    }
   }
 
   @override
@@ -218,7 +245,17 @@ class SupabaseAdminRepository implements AdminBackendRepository {
 
   @override
   Future<void> upsertDisposalLocation(DisposalLocationModel location) async {
-    await _client.from('disposal_locations').upsert(location.toJson());
+    final payload = location.toJson();
+    try {
+      await _client.from('disposal_locations').upsert(payload);
+    } on PostgrestException {
+      // Fallback if remote schema has not yet added extended FSTP login columns.
+      final corePayload = Map<String, dynamic>.from(payload)
+        ..remove('login_id')
+        ..remove('login_enabled')
+        ..remove('password_reset_required');
+      await _client.from('disposal_locations').upsert(corePayload);
+    }
   }
 
   @override

@@ -103,7 +103,7 @@ class AdminSidebar extends StatelessWidget {
                   final isSelected = route == selectedRoute;
                   final badgeCount = switch (route) {
                     AppRoute.alerts => activeAlertCount,
-                    AppRoute.disposalVerification => pendingVerificationCount,
+                    AppRoute.tripHistory => pendingVerificationCount,
                     _ => 0,
                   };
 

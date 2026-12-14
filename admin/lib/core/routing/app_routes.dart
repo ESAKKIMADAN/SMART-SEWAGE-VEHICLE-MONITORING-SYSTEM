@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 
-/// All 12 navigation modules in the Panchayat Administration Portal.
+/// Navigation modules in the Panchayat Administration Portal.
 enum AppRoute {
   dashboard(
     title: 'Dashboard',
     icon: Icons.dashboard_outlined,
     selectedIcon: Icons.dashboard,
   ),
-  vehicles(
-    title: 'Vehicle Management',
+  fleetManagement(
+    title: 'Fleet & Driver Management',
     icon: Icons.local_shipping_outlined,
     selectedIcon: Icons.local_shipping,
   ),
@@ -17,20 +17,10 @@ enum AppRoute {
     icon: Icons.business_outlined,
     selectedIcon: Icons.business,
   ),
-  drivers(
-    title: 'Driver Management',
-    icon: Icons.badge_outlined,
-    selectedIcon: Icons.badge,
-  ),
   disposalLocations(
-    title: 'Disposal Locations',
+    title: 'FSTP / Disposal Sites',
     icon: Icons.pin_drop_outlined,
     selectedIcon: Icons.pin_drop,
-  ),
-  tripAssignment(
-    title: 'Trip Assignment',
-    icon: Icons.assignment_outlined,
-    selectedIcon: Icons.assignment,
   ),
   liveMonitoring(
     title: 'Live Vehicle Monitoring',
@@ -42,10 +32,10 @@ enum AppRoute {
     icon: Icons.history_outlined,
     selectedIcon: Icons.history,
   ),
-  disposalVerification(
-    title: 'Disposal Verification',
-    icon: Icons.verified_outlined,
-    selectedIcon: Icons.verified,
+  payments(
+    title: 'Payment Details',
+    icon: Icons.payments_outlined,
+    selectedIcon: Icons.payments,
   ),
   alerts(
     title: 'Alerts & Notifications',

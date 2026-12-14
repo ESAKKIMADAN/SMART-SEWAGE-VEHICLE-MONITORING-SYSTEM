@@ -77,6 +77,7 @@ class _DriversPageState extends State<DriversPage> {
                     width: 200,
                     child: DropdownButtonFormField<DriverEmploymentStatus?>(
                       initialValue: _statusFilter,
+                      isExpanded: true,
                       decoration: const InputDecoration(labelText: 'Status'),
                       items: [
                         const DropdownMenuItem(

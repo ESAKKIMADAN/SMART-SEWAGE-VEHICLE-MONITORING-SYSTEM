@@ -2,6 +2,7 @@ import '../models/alert_model.dart';
 import '../models/disposal_location_model.dart';
 import '../models/driver_model.dart';
 import '../models/owner_model.dart';
+import '../models/payment_model.dart';
 import '../models/trip_model.dart';
 import '../models/vehicle_model.dart';
 
@@ -378,5 +379,36 @@ class DemoData {
         createdAt: now.subtract(const Duration(hours: 3)),
       ),
     ];
+  }
+
+  static List<PaymentModel> buildPayments(
+    String panchayatId,
+    List<TripModel> trips,
+  ) {
+    final completed = trips
+        .where((trip) => trip.status == TripStatus.completed)
+        .toList();
+    return List.generate(completed.length, (index) {
+      final trip = completed[index];
+      final status = switch (index % 5) {
+        0 => PaymentStatus.pending,
+        1 => PaymentStatus.failed,
+        _ => PaymentStatus.paid,
+      };
+      return PaymentModel(
+        id: 'pay-${(index + 1).toString().padLeft(3, '0')}',
+        panchayatId: panchayatId,
+        tripId: trip.id,
+        tripCode: trip.tripCode,
+        vehicleNumber: trip.vehicleNumber,
+        disposalLocationId: trip.disposalLocationId,
+        disposalLocationName: trip.disposalLocationName,
+        amount: 1200 + (index % 4) * 250,
+        method: PaymentMethod.upi,
+        status: status,
+        referenceNumber: 'DEMO-UPI-${(4800 + index).toString()}',
+        createdAt: trip.completedAt ?? trip.scheduledAt,
+      );
+    });
   }
 }

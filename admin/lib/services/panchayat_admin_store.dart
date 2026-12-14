@@ -11,6 +11,7 @@ import '../models/alert_model.dart';
 import '../models/disposal_location_model.dart';
 import '../models/driver_model.dart';
 import '../models/owner_model.dart';
+import '../models/payment_model.dart';
 import '../models/trip_model.dart';
 import '../models/vehicle_model.dart';
 import 'admin_backend_repository.dart';
@@ -79,6 +80,10 @@ class DemoPanchayatRepository implements AdminBackendRepository {
       drivers: DemoData.buildDrivers(panchayatId),
       disposalLocations: DemoData.buildDisposalLocations(panchayatId),
       trips: DemoData.buildTrips(panchayatId),
+      payments: DemoData.buildPayments(
+        panchayatId,
+        DemoData.buildTrips(panchayatId),
+      ),
       alerts: DemoData.buildAlerts(panchayatId),
     );
   }
@@ -156,6 +161,7 @@ class PanchayatAdminStore extends ChangeNotifier {
   late List<DriverModel> _drivers;
   late List<DisposalLocationModel> _disposalLocations;
   late List<TripModel> _trips;
+  late List<PaymentModel> _payments;
   late List<AlertModel> _alerts;
 
   String _panchayatName = AppConstants.defaultPanchayatName;
@@ -177,6 +183,7 @@ class PanchayatAdminStore extends ChangeNotifier {
       _drivers = <DriverModel>[];
       _disposalLocations = <DisposalLocationModel>[];
       _trips = <TripModel>[];
+      _payments = <PaymentModel>[];
       _alerts = <AlertModel>[];
     } else {
       _owners = DemoData.buildOwners(pid);
@@ -184,6 +191,7 @@ class PanchayatAdminStore extends ChangeNotifier {
       _drivers = DemoData.buildDrivers(pid);
       _disposalLocations = DemoData.buildDisposalLocations(pid);
       _trips = DemoData.buildTrips(pid);
+      _payments = DemoData.buildPayments(pid, _trips);
       _alerts = DemoData.buildAlerts(pid);
     }
   }
@@ -214,6 +222,7 @@ class PanchayatAdminStore extends ChangeNotifier {
   List<DisposalLocationModel> get disposalLocations =>
       List.unmodifiable(_disposalLocations);
   List<TripModel> get trips => List.unmodifiable(_trips);
+  List<PaymentModel> get payments => List.unmodifiable(_payments);
   List<AlertModel> get alerts => List.unmodifiable(_alerts);
 
   // Dashboard KPI getters
@@ -229,6 +238,17 @@ class PanchayatAdminStore extends ChangeNotifier {
   int get ongoingTripsCount => _trips.where((t) => t.status.isOngoing).length;
   int get completedTripsCount =>
       _trips.where((t) => t.status == TripStatus.completed).length;
+  int get completedTripsTodayCount => _trips
+      .where((trip) =>
+          trip.status == TripStatus.completed &&
+          _isToday(trip.completedAt ?? trip.scheduledAt))
+      .length;
+  int get paymentsTodayCount =>
+      _payments.where((payment) => _isToday(payment.createdAt)).length;
+  double get paymentsTodayTotal => _payments
+      .where((payment) =>
+          payment.status == PaymentStatus.paid && _isToday(payment.createdAt))
+      .fold<double>(0, (total, payment) => total + payment.amount);
   int get pendingVerificationCount => _trips
       .where((t) =>
           t.hasDisposalPhoto &&
@@ -431,6 +451,7 @@ class PanchayatAdminStore extends ChangeNotifier {
       _drivers = List.of(bundle.drivers);
       _disposalLocations = List.of(bundle.disposalLocations);
       _trips = List.of(bundle.trips);
+      _payments = List.of(bundle.payments);
       _alerts = List.of(bundle.alerts);
       _lastUpdated = DateTime.now();
       _errorMessage = null;
@@ -454,6 +475,33 @@ class PanchayatAdminStore extends ChangeNotifier {
         if (!_disposed) notifyListeners();
       }),
     );
+  }
+
+  bool vehicleNumberExists(String registrationNumber, {String? exceptId}) {
+    final normalized = registrationNumber.trim().toUpperCase();
+    return _vehicles.any(
+      (vehicle) =>
+          vehicle.id != exceptId &&
+          vehicle.registrationNumber.trim().toUpperCase() == normalized,
+    );
+  }
+
+  void setVehicleLoginEnabled(String vehicleId, bool enabled) {
+    final index = _vehicles.indexWhere((vehicle) => vehicle.id == vehicleId);
+    if (index == -1) return;
+    final updated = _vehicles[index].copyWith(loginEnabled: enabled);
+    _vehicles[index] = updated;
+    notifyListeners();
+    _runWrite(() => _repository.upsertVehicle(updated));
+  }
+
+  void requestVehiclePasswordReset(String vehicleId) {
+    final index = _vehicles.indexWhere((vehicle) => vehicle.id == vehicleId);
+    if (index == -1) return;
+    final updated = _vehicles[index].copyWith(passwordResetRequired: true);
+    _vehicles[index] = updated;
+    notifyListeners();
+    _runWrite(() => _repository.upsertVehicle(updated));
   }
 
   // Vehicle CRUD
@@ -709,6 +757,28 @@ class PanchayatAdminStore extends ChangeNotifier {
     }
   }
 
+  void setDisposalLoginEnabled(String locationId, bool enabled) {
+    final index =
+        _disposalLocations.indexWhere((location) => location.id == locationId);
+    if (index == -1) return;
+    final updated =
+        _disposalLocations[index].copyWith(loginEnabled: enabled);
+    _disposalLocations[index] = updated;
+    notifyListeners();
+    _runWrite(() => _repository.upsertDisposalLocation(updated));
+  }
+
+  void requestDisposalPasswordReset(String locationId) {
+    final index =
+        _disposalLocations.indexWhere((location) => location.id == locationId);
+    if (index == -1) return;
+    final updated =
+        _disposalLocations[index].copyWith(passwordResetRequired: true);
+    _disposalLocations[index] = updated;
+    notifyListeners();
+    _runWrite(() => _repository.upsertDisposalLocation(updated));
+  }
+
   // Trip Assignment & Lifecycle
   String? validateTripAssignment({
     required String vehicleId,
@@ -926,6 +996,13 @@ class PanchayatAdminStore extends ChangeNotifier {
         contactEmail: adminEmail,
       ),
     );
+  }
+
+  bool _isToday(DateTime date) {
+    final now = DateTime.now();
+    return date.year == now.year &&
+        date.month == now.month &&
+        date.day == now.day;
   }
 
   @override

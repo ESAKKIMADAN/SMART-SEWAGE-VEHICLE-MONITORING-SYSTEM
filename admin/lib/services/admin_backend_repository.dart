@@ -2,6 +2,7 @@ import '../models/alert_model.dart';
 import '../models/disposal_location_model.dart';
 import '../models/driver_model.dart';
 import '../models/owner_model.dart';
+import '../models/payment_model.dart';
 import '../models/trip_model.dart';
 import '../models/vehicle_model.dart';
 
@@ -20,6 +21,7 @@ class AdminBundle {
     required this.drivers,
     required this.disposalLocations,
     required this.trips,
+    this.payments = const [],
     required this.alerts,
   });
 
@@ -35,6 +37,7 @@ class AdminBundle {
   final List<DriverModel> drivers;
   final List<DisposalLocationModel> disposalLocations;
   final List<TripModel> trips;
+  final List<PaymentModel> payments;
   final List<AlertModel> alerts;
 }
 

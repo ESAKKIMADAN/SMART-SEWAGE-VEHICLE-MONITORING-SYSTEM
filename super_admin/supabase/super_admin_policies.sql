@@ -67,7 +67,7 @@ create policy "Users read own profile"
 do $$
 declare t text;
 begin
-  foreach t in array array['panchayats','owners','vehicles','drivers','disposal_locations','trips','gps_logs','alerts']
+  foreach t in array array['panchayats','owners','vehicles','drivers','disposal_locations','trips','payments','gps_logs','alerts']
   loop
     execute format('drop policy if exists "Super admin read %1$s" on public.%1$I', t);
     execute format('create policy "Super admin read %1$s" on public.%1$I for select using (public.is_super_admin())', t);
@@ -115,6 +115,10 @@ begin
   end loop;
 end $$;
 
+drop policy if exists "Panchayat admin read payments" on public.payments;
+create policy "Panchayat admin read payments"
+  on public.payments for select using (panchayat_id = public.admin_panchayat_id());
+
 drop policy if exists "Panchayat admin read gps_logs" on public.gps_logs;
 create policy "Panchayat admin read gps_logs"
   on public.gps_logs for select using (panchayat_id = public.admin_panchayat_id());
@@ -132,7 +136,7 @@ create policy "Super admin read disposal photos"
 do $$
 declare t text;
 begin
-  foreach t in array array['panchayats','app_profiles','owners','vehicles','drivers','disposal_locations','trips','alerts','gps_logs']
+  foreach t in array array['panchayats','app_profiles','owners','vehicles','drivers','disposal_locations','trips','payments','alerts','gps_logs']
   loop
     begin
       execute format('alter publication supabase_realtime add table public.%I', t);

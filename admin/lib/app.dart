@@ -4,18 +4,16 @@ import 'core/constants/app_constants.dart';
 import 'core/routing/app_routes.dart';
 import 'core/theme/app_theme.dart';
 import 'pages/alerts/alerts_page.dart';
-import 'pages/assignments/trip_assignment_page.dart';
 import 'pages/auth/admin_login_page.dart';
 import 'pages/dashboard/dashboard_page.dart';
 import 'pages/disposal_points/disposal_locations_page.dart';
+import 'pages/fleet_management/fleet_management_page.dart';
 import 'pages/live_gps/live_monitoring_page.dart';
-import 'pages/owners_drivers/drivers_page.dart';
 import 'pages/owners_drivers/owners_page.dart';
-import 'pages/photos/disposal_verification_page.dart';
+import 'pages/payments/payments_page.dart';
 import 'pages/reports/reports_page.dart';
 import 'pages/settings/settings_page.dart';
 import 'pages/trip_history/trip_history_page.dart';
-import 'pages/vehicles/vehicles_page.dart';
 import 'services/panchayat_admin_store.dart';
 import 'widgets/common_dialog.dart';
 import 'widgets/sidebar.dart';
@@ -104,7 +102,7 @@ class _PanchayatAdminShellState extends State<PanchayatAdminShell> {
     if (trimmed.toUpperCase().startsWith('TRP-')) {
       _navigateTo(AppRoute.tripHistory, searchQuery: trimmed);
     } else {
-      _navigateTo(AppRoute.vehicles, searchQuery: trimmed);
+      _navigateTo(AppRoute.fleetManagement, searchQuery: trimmed);
     }
   }
 
@@ -132,21 +130,18 @@ class _PanchayatAdminShellState extends State<PanchayatAdminShell> {
           store: _store,
           onNavigate: (r) => _navigateTo(r),
         ),
-      AppRoute.vehicles => VehiclesPage(
+      AppRoute.fleetManagement => FleetManagementPage(
           store: _store,
           initialQuery: _quickSearchQuery,
         ),
       AppRoute.owners => OwnersPage(store: _store),
-      AppRoute.drivers => DriversPage(store: _store),
       AppRoute.disposalLocations => DisposalLocationsPage(store: _store),
-      AppRoute.tripAssignment => TripAssignmentPage(store: _store),
       AppRoute.liveMonitoring => LiveMonitoringPage(store: _store),
       AppRoute.tripHistory => TripHistoryPage(
           store: _store,
           initialQuery: _quickSearchQuery,
         ),
-      AppRoute.disposalVerification =>
-        DisposalVerificationPage(store: _store),
+      AppRoute.payments => PaymentsPage(store: _store),
       AppRoute.alerts => AlertsPage(store: _store),
       AppRoute.reports => ReportsPage(store: _store),
       AppRoute.settings => SettingsPage(

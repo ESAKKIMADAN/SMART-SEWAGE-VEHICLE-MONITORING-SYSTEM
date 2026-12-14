@@ -140,7 +140,7 @@ class _DisposalLocationsPageState extends State<DisposalLocationsPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      'Maraimalai Nagar Disposal-Site Geofences (Illustrative)',
+                      'Maraimalai Nagar FSTP Sites (Illustrative)',
                       style: TextStyle(
                         fontWeight: FontWeight.w700,
                         fontSize: 14.5,
@@ -165,12 +165,13 @@ class _DisposalLocationsPageState extends State<DisposalLocationsPage> {
         const SizedBox(height: 16),
 
         DataTableWidget(
-          emptyTitle: 'No authorised disposal points found',
+          emptyTitle: 'No FSTP / disposal sites found',
           emptyIcon: Icons.pin_drop_outlined,
           columns: const [
             DataColumn(label: Text('Disposal Point Name')),
             DataColumn(label: Text('Coordinates & Geofence')),
             DataColumn(label: Text('Contact Person')),
+            DataColumn(label: Text('FSTP Login')),
             DataColumn(label: Text('Status')),
             DataColumn(label: Text('Actions')),
           ],
@@ -195,6 +196,21 @@ class _DisposalLocationsPageState extends State<DisposalLocationsPage> {
                 )),
                 DataCell(Text('${l.contactPerson}\n${l.contactNumber}',
                     style: const TextStyle(fontSize: 12))),
+                DataCell(Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(l.loginId.isEmpty ? 'Login ID not set' : l.loginId),
+                    Text(
+                      !l.loginEnabled
+                          ? 'Deactivated'
+                          : l.passwordResetRequired
+                              ? 'Password setup required'
+                              : 'Enabled',
+                      style: const TextStyle(fontSize: 11.5),
+                    ),
+                  ],
+                )),
                 DataCell(StatusBadge(
                   label: l.isOperational ? 'Operational' : 'Inactive',
                   tone: l.isOperational ? BadgeTone.success : BadgeTone.neutral,
@@ -211,6 +227,23 @@ class _DisposalLocationsPageState extends State<DisposalLocationsPage> {
                       tooltip: 'Edit Disposal Point',
                       icon: const Icon(Icons.edit_outlined, size: 18),
                       onPressed: () => _openLocationForm(context, existing: l),
+                    ),
+                    IconButton(
+                      tooltip: 'Reset FSTP password',
+                      icon: const Icon(Icons.key_outlined, size: 18),
+                      onPressed: () => _manageLogin(context, l, reset: true),
+                    ),
+                    IconButton(
+                      tooltip: l.loginEnabled
+                          ? 'Deactivate FSTP login'
+                          : 'Activate FSTP login',
+                      icon: Icon(
+                        l.loginEnabled
+                            ? Icons.person_off_outlined
+                            : Icons.person_add_alt_1_outlined,
+                        size: 18,
+                      ),
+                      onPressed: () => _manageLogin(context, l, reset: false),
                     ),
                     IconButton(
                       tooltip: l.isOperational ? 'Deactivate' : 'Activate',
@@ -247,6 +280,41 @@ class _DisposalLocationsPageState extends State<DisposalLocationsPage> {
     );
   }
 
+  Future<void> _manageLogin(
+    BuildContext context,
+    DisposalLocationModel location, {
+    required bool reset,
+  }) async {
+    final enabling = !location.loginEnabled && !reset;
+    final ok = await CommonDialog.confirm(
+      context,
+      title: reset
+          ? 'Request FSTP Password Reset'
+          : enabling
+              ? 'Activate FSTP Login'
+              : 'Deactivate FSTP Login',
+      message: reset
+          ? 'Mark ${location.loginId} as requiring a password reset? No password will be displayed or stored.'
+          : '${enabling ? 'Allow' : 'Block'} sign-in for ${location.loginId}?',
+      confirmLabel: reset ? 'Request Reset' : enabling ? 'Activate' : 'Deactivate',
+    );
+    if (!ok || !context.mounted) return;
+    if (reset) {
+      widget.store.requestDisposalPasswordReset(location.id);
+    } else {
+      widget.store.setDisposalLoginEnabled(location.id, enabling);
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          reset
+              ? 'Password reset marked. Connect an authentication service to issue it securely.'
+              : 'FSTP login ${enabling ? 'activated' : 'deactivated'}.',
+        ),
+      ),
+    );
+  }
+
   void _showLocationDetails(BuildContext context, DisposalLocationModel l) {
     final trips = widget.store.tripsForDisposalLocation(l.id);
     showDialog<void>(
@@ -260,6 +328,9 @@ class _DisposalLocationsPageState extends State<DisposalLocationsPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('Address: ${l.address}'),
+                Text('FSTP Login ID: ${l.loginId}'),
+                Text(
+                    'Login status: ${l.loginEnabled ? 'Enabled' : 'Deactivated'}'),
                 Text(
                     'Coordinates: ${l.latitude.toStringAsFixed(5)}, ${l.longitude.toStringAsFixed(5)}'),
                 Text('Geofence Radius: ${l.geofenceRadiusMeters.toInt()} metres'),
@@ -318,6 +389,10 @@ class _DisposalLocationsPageState extends State<DisposalLocationsPage> {
     final phoneCtrl =
         TextEditingController(text: existing?.contactNumber ?? '');
     final instCtrl = TextEditingController(text: existing?.instructions ?? '');
+    final loginIdCtrl = TextEditingController(
+      text: existing?.loginId ??
+          'FSTP-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}',
+    );
     var isOperational = existing?.isOperational ?? true;
 
     await showDialog<void>(
@@ -325,8 +400,8 @@ class _DisposalLocationsPageState extends State<DisposalLocationsPage> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
           title: Text(existing == null
-              ? 'Add Authorised Disposal Point'
-              : 'Edit Disposal Point'),
+              ? 'Add FSTP / Disposal Site'
+              : 'Edit FSTP / Disposal Site'),
           content: SizedBox(
             width: 520,
             child: Form(
@@ -338,7 +413,7 @@ class _DisposalLocationsPageState extends State<DisposalLocationsPage> {
                     TextFormField(
                       controller: nameCtrl,
                       decoration: const InputDecoration(
-                          labelText: 'Disposal Point Name *'),
+                          labelText: 'FSTP / Disposal Site Name *'),
                       validator: (v) => (v == null || v.trim().isEmpty)
                           ? 'Name is required'
                           : null,
@@ -362,9 +437,12 @@ class _DisposalLocationsPageState extends State<DisposalLocationsPage> {
                             keyboardType: TextInputType.number,
                             decoration:
                                 const InputDecoration(labelText: 'Latitude *'),
-                            validator: (v) => double.tryParse(v ?? '') == null
-                                ? 'Invalid latitude'
-                                : null,
+                            validator: (v) {
+                              final value = double.tryParse(v ?? '');
+                              return value == null || value < -90 || value > 90
+                                  ? 'Latitude must be between -90 and 90'
+                                  : null;
+                            },
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -374,9 +452,12 @@ class _DisposalLocationsPageState extends State<DisposalLocationsPage> {
                             keyboardType: TextInputType.number,
                             decoration:
                                 const InputDecoration(labelText: 'Longitude *'),
-                            validator: (v) => double.tryParse(v ?? '') == null
-                                ? 'Invalid longitude'
-                                : null,
+                            validator: (v) {
+                              final value = double.tryParse(v ?? '');
+                              return value == null || value < -180 || value > 180
+                                  ? 'Longitude must be between -180 and 180'
+                                  : null;
+                            },
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -415,8 +496,9 @@ class _DisposalLocationsPageState extends State<DisposalLocationsPage> {
                             controller: phoneCtrl,
                             decoration: const InputDecoration(
                                 labelText: 'Contact Number *'),
-                            validator: (v) => (v == null || v.trim().length < 10)
-                                ? 'Valid phone required'
+                            validator: (v) =>
+                                !RegExp(r'^\d{10}$').hasMatch((v ?? '').trim())
+                                ? 'Enter a 10-digit phone number'
                                 : null,
                           ),
                         ),
@@ -428,6 +510,29 @@ class _DisposalLocationsPageState extends State<DisposalLocationsPage> {
                       maxLines: 2,
                       decoration: const InputDecoration(
                           labelText: 'Additional Instructions'),
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: loginIdCtrl,
+                      decoration:
+                          const InputDecoration(labelText: 'FSTP Login ID *'),
+                      validator: (value) {
+                        final loginId = (value ?? '').trim();
+                        if (loginId.isEmpty) return 'Login ID is required';
+                        if (widget.store.disposalLocations.any((location) =>
+                            location.id != existing?.id &&
+                            location.loginId.toLowerCase() ==
+                                loginId.toLowerCase())) {
+                          return 'This login ID is already in use';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'A temporary password must be issued by the connected authentication service. Passwords are never stored or shown in this demo.',
+                      style: TextStyle(
+                          fontSize: 12, color: AppTheme.textSecondary),
                     ),
                     const SizedBox(height: 8),
                     SwitchListTile(
@@ -462,6 +567,10 @@ class _DisposalLocationsPageState extends State<DisposalLocationsPage> {
                   contactNumber: phoneCtrl.text.trim(),
                   isOperational: isOperational,
                   instructions: instCtrl.text.trim(),
+                  loginId: loginIdCtrl.text.trim(),
+                  loginEnabled: existing?.loginEnabled ?? true,
+                  passwordResetRequired:
+                      existing?.passwordResetRequired ?? true,
                 );
                 if (existing == null) {
                   widget.store.addDisposalLocation(model);
@@ -471,7 +580,7 @@ class _DisposalLocationsPageState extends State<DisposalLocationsPage> {
                 Navigator.of(ctx).pop();
               },
               child: Text(
-                  existing == null ? 'Add Disposal Point' : 'Save Changes'),
+                  existing == null ? 'Add FSTP / Disposal Site' : 'Save Changes'),
             ),
           ],
         ),

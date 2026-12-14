@@ -29,6 +29,10 @@ class VehicleModel {
     required this.ownerName,
     this.ownerPhone = '',
     this.ownerEmail = '',
+    this.ownerAddress = '',
+    this.driverName = '',
+    this.driverPhone = '',
+    this.parkingLocation = '',
     this.assignedDriverId,
     this.assignedDriverName,
     required this.insuranceExpiry,
@@ -37,6 +41,8 @@ class VehicleModel {
     this.lastKnownLat,
     this.lastKnownLng,
     this.lastLocationUpdate,
+    this.loginEnabled = true,
+    this.passwordResetRequired = false,
   });
 
   final String id;
@@ -48,6 +54,10 @@ class VehicleModel {
   final String ownerName;
   final String ownerPhone;
   final String ownerEmail;
+  final String ownerAddress;
+  final String driverName;
+  final String driverPhone;
+  final String parkingLocation;
   final String? assignedDriverId;
   final String? assignedDriverName;
   final DateTime insuranceExpiry;
@@ -56,11 +66,11 @@ class VehicleModel {
   final double? lastKnownLat;
   final double? lastKnownLng;
   final DateTime? lastLocationUpdate;
+  final bool loginEnabled;
+  final bool passwordResetRequired;
 
   bool get isAvailableForTrip =>
-      status == VehicleStatus.available ||
-      status == VehicleStatus.assigned ||
-      status == VehicleStatus.onTrip;
+      status == VehicleStatus.available || status == VehicleStatus.assigned;
 
   VehicleModel copyWith({
     String? id,
@@ -72,6 +82,10 @@ class VehicleModel {
     String? ownerName,
     String? ownerPhone,
     String? ownerEmail,
+    String? ownerAddress,
+    String? driverName,
+    String? driverPhone,
+    String? parkingLocation,
     String? assignedDriverId,
     bool clearAssignedDriver = false,
     String? assignedDriverName,
@@ -81,6 +95,8 @@ class VehicleModel {
     double? lastKnownLat,
     double? lastKnownLng,
     DateTime? lastLocationUpdate,
+    bool? loginEnabled,
+    bool? passwordResetRequired,
   }) {
     return VehicleModel(
       id: id ?? this.id,
@@ -92,6 +108,10 @@ class VehicleModel {
       ownerName: ownerName ?? this.ownerName,
       ownerPhone: ownerPhone ?? this.ownerPhone,
       ownerEmail: ownerEmail ?? this.ownerEmail,
+      ownerAddress: ownerAddress ?? this.ownerAddress,
+      driverName: driverName ?? this.driverName,
+      driverPhone: driverPhone ?? this.driverPhone,
+      parkingLocation: parkingLocation ?? this.parkingLocation,
       assignedDriverId: clearAssignedDriver
           ? null
           : (assignedDriverId ?? this.assignedDriverId),
@@ -104,6 +124,9 @@ class VehicleModel {
       lastKnownLat: lastKnownLat ?? this.lastKnownLat,
       lastKnownLng: lastKnownLng ?? this.lastKnownLng,
       lastLocationUpdate: lastLocationUpdate ?? this.lastLocationUpdate,
+      loginEnabled: loginEnabled ?? this.loginEnabled,
+      passwordResetRequired:
+          passwordResetRequired ?? this.passwordResetRequired,
     );
   }
 
@@ -118,6 +141,11 @@ class VehicleModel {
       ownerName: json['owner_name'] as String? ?? '',
       ownerPhone: json['owner_phone'] as String? ?? '',
       ownerEmail: json['owner_email'] as String? ?? '',
+      ownerAddress: json['owner_address'] as String? ?? '',
+      driverName: json['driver_name'] as String? ??
+          (json['assigned_driver_name'] as String? ?? ''),
+      driverPhone: json['driver_phone'] as String? ?? '',
+      parkingLocation: json['parking_location'] as String? ?? '',
       assignedDriverId: json['assigned_driver_id'] as String?,
       assignedDriverName: json['assigned_driver_name'] as String?,
       insuranceExpiry: json['insurance_expiry'] != null
@@ -132,6 +160,8 @@ class VehicleModel {
       lastLocationUpdate: json['last_location_update'] != null
           ? DateTime.parse(json['last_location_update'] as String)
           : null,
+      loginEnabled: json['login_enabled'] as bool? ?? true,
+      passwordResetRequired: json['password_reset_required'] as bool? ?? false,
     );
   }
 
@@ -145,6 +175,10 @@ class VehicleModel {
         'owner_name': ownerName,
         'owner_phone': ownerPhone,
         'owner_email': ownerEmail,
+        'owner_address': ownerAddress,
+        'driver_name': driverName,
+        'driver_phone': driverPhone,
+        'parking_location': parkingLocation,
         'assigned_driver_id': assignedDriverId,
         'assigned_driver_name': assignedDriverName,
         'insurance_expiry': insuranceExpiry.toIso8601String(),
@@ -153,5 +187,7 @@ class VehicleModel {
         'last_known_lat': lastKnownLat,
         'last_known_lng': lastKnownLng,
         'last_location_update': lastLocationUpdate?.toIso8601String(),
+        'login_enabled': loginEnabled,
+        'password_reset_required': passwordResetRequired,
       };
 }

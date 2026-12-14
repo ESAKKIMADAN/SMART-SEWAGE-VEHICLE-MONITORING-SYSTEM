@@ -56,6 +56,24 @@ class _AlertsPageState extends State<AlertsPage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: AppTheme.infoBlueBg,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: AppTheme.infoBlue.withValues(alpha: 0.25)),
+          ),
+          child: const Text(
+            'Loaded-vehicle stoppage alerts (>5 minutes) are not enabled until the Collector Office confirms the rule.',
+            style: TextStyle(
+              color: AppTheme.infoBlue,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: AppTheme.contentSectionBg,
