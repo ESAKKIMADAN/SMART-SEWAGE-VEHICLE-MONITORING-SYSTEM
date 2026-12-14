@@ -2,6 +2,7 @@ import '../models/alert_model.dart';
 import '../models/disposal_location_model.dart';
 import '../models/driver_model.dart';
 import '../models/owner_model.dart';
+import '../models/payment_model.dart';
 import '../models/trip_model.dart';
 import '../models/vehicle_model.dart';
 
@@ -127,7 +128,7 @@ class DemoData {
   }
 
   static List<VehicleModel> buildVehicles(String panchayatId) {
-    final now = DateTime(2026, 11, 30, 22, 45);
+    final now = DateTime.now();
     const vehicleTypes = [
       'Vacuum Suction Tanker',
       'Heavy Desludging Truck',
@@ -162,6 +163,12 @@ class DemoData {
         capacityLitres: capacities[i % capacities.length],
         ownerId: 'own-${(ownerIndex + 1).toString().padLeft(3, '0')}',
         ownerName: _ownerNames[ownerIndex],
+        ownerPhone: '984201${(1000 + ownerIndex).toString()}',
+        ownerEmail: 'contact${ownerIndex + 1}@example.test',
+        ownerAddress: 'Maraimalai Nagar service area, Chengalpattu',
+        driverName: hasDriver ? _driverNames[i] : '',
+        driverPhone: hasDriver ? '978902${(1000 + i).toString()}' : '',
+        parkingLocation: 'Maraimalai Nagar vehicle yard',
         assignedDriverId:
             hasDriver ? 'drv-${num.toString().padLeft(3, '0')}' : null,
         assignedDriverName: hasDriver ? _driverNames[i] : null,
@@ -170,7 +177,8 @@ class DemoData {
         status: status,
         lastKnownLat: i == 22 ? 12.8004 : 12.7900 + (i % 8) * 0.0035,
         lastKnownLng: i == 22 ? 80.0234 : 80.0200 + (i % 7) * 0.0038,
-        lastLocationUpdate: now.subtract(Duration(minutes: (i * 3) % 45)),
+        lastLocationUpdate: now.subtract(Duration(minutes: (i * 3) % 55)),
+        passwordResetRequired: true,
       );
     });
   }
@@ -186,11 +194,13 @@ class DemoData {
         latitude: 12.8000,
         longitude: 80.0230,
         geofenceRadiusMeters: 150,
-        contactPerson: 'Sample Site Contact',
-        contactNumber: 'Not configured',
+        contactPerson: 'Test Security Contact',
+        contactNumber: '9876543210',
         isOperational: true,
         instructions:
             'Sample site only. Confirm the authorised facility and operating instructions before use.',
+        loginId: 'FSTP-MMN-001',
+        passwordResetRequired: true,
       ),
       DisposalLocationModel(
         id: 'disp-002',
@@ -200,11 +210,13 @@ class DemoData {
         latitude: 12.8080,
         longitude: 80.0360,
         geofenceRadiusMeters: 200,
-        contactPerson: 'Sample Site Contact',
-        contactNumber: 'Not configured',
+        contactPerson: 'Test Security Contact',
+        contactNumber: '9876543211',
         isOperational: true,
         instructions:
             'Sample site only. Confirm authorisation and operator requirements before use.',
+        loginId: 'FSTP-MMN-002',
+        passwordResetRequired: true,
       ),
       DisposalLocationModel(
         id: 'disp-003',
@@ -214,11 +226,13 @@ class DemoData {
         latitude: 12.7850,
         longitude: 80.0350,
         geofenceRadiusMeters: 120,
-        contactPerson: 'Sample Site Contact',
-        contactNumber: 'Not configured',
+        contactPerson: 'Test Security Contact',
+        contactNumber: '9876543212',
         isOperational: true,
         instructions:
             'Sample site only. Confirm opening hours and discharge procedure before use.',
+        loginId: 'FSTP-MMN-003',
+        passwordResetRequired: true,
       ),
       DisposalLocationModel(
         id: 'disp-004',
@@ -228,10 +242,12 @@ class DemoData {
         latitude: 12.7910,
         longitude: 80.0120,
         geofenceRadiusMeters: 175,
-        contactPerson: 'Sample Site Contact',
-        contactNumber: 'Not configured',
+        contactPerson: 'Test Security Contact',
+        contactNumber: '9876543213',
         isOperational: true,
         instructions: 'Sample site only. Verify waste acceptance before use.',
+        loginId: 'FSTP-MMN-004',
+        passwordResetRequired: true,
       ),
       DisposalLocationModel(
         id: 'disp-005',
@@ -241,17 +257,19 @@ class DemoData {
         latitude: 12.8140,
         longitude: 80.0180,
         geofenceRadiusMeters: 150,
-        contactPerson: 'Sample Site Contact',
-        contactNumber: 'Not configured',
+        contactPerson: 'Test Security Contact',
+        contactNumber: '9876543214',
         isOperational: false,
         instructions:
             'Sample site marked inactive. Confirm status with the local authority.',
+        loginId: 'FSTP-MMN-005',
+        passwordResetRequired: true,
       ),
     ];
   }
 
   static List<TripModel> buildTrips(String panchayatId) {
-    final base = DateTime(2026, 11, 30, 8, 0);
+    final base = DateTime.now();
     final locations = buildDisposalLocations(panchayatId);
     const statuses = [
       TripStatus.inTransit,
@@ -286,7 +304,7 @@ class DemoData {
       final vehIndex = (22 + i) % 31;
       final drvIndex = vehIndex % 26;
       final disp = locations[i % 4];
-      final scheduled = base.subtract(Duration(hours: i * 3));
+      final scheduled = base.subtract(Duration(hours: i * 2));
       final started = status == TripStatus.assigned
           ? null
           : scheduled.add(const Duration(minutes: 15));
@@ -349,7 +367,7 @@ class DemoData {
   }
 
   static List<AlertModel> buildAlerts(String panchayatId) {
-    final now = DateTime(2026, 11, 30, 22, 30);
+    final now = DateTime.now();
     return [
       AlertModel(
         id: 'alt-001',
@@ -362,17 +380,6 @@ class DemoData {
         message:
             'Sample alert: vehicle stopped outside the assigned disposal-site radius fence.',
         createdAt: now.subtract(const Duration(minutes: 18)),
-      ),
-      AlertModel(
-        id: 'alt-002',
-        panchayatId: panchayatId,
-        type: AlertType.unexpectedStoppage,
-        severity: AlertSeverity.critical,
-        vehicleNumber: 'TN-19-SV-1023',
-        tripCode: 'TRP-2026-1040',
-        driverName: _driverNames[22],
-        message: 'Stationary for 24 minutes during In Transit phase.',
-        createdAt: now.subtract(const Duration(minutes: 34)),
       ),
       AlertModel(
         id: 'alt-003',
@@ -441,6 +448,48 @@ class DemoData {
         resolutionRemarks: 'Scheduled for service bay on Monday.',
         resolvedAt: now.subtract(const Duration(hours: 12)),
       ),
+      AlertModel(
+        id: 'alt-009',
+        panchayatId: panchayatId,
+        type: AlertType.paymentPending,
+        severity: AlertSeverity.warning,
+        vehicleNumber: 'TN-19-SV-1024',
+        tripCode: 'TRP-2026-1039',
+        driverName: _driverNames[23],
+        message: 'Sample UPI payment is pending confirmation.',
+        createdAt: now.subtract(const Duration(minutes: 25)),
+      ),
     ];
+  }
+
+  static List<PaymentModel> buildPayments(
+    String panchayatId,
+    List<TripModel> trips,
+  ) {
+    final completed = trips
+        .where((trip) => trip.status == TripStatus.completed)
+        .toList();
+    return List.generate(completed.length, (index) {
+      final trip = completed[index];
+      final status = switch (index % 5) {
+        0 => PaymentStatus.pending,
+        1 => PaymentStatus.failed,
+        _ => PaymentStatus.paid,
+      };
+      return PaymentModel(
+        id: 'pay-${(index + 1).toString().padLeft(3, '0')}',
+        panchayatId: panchayatId,
+        tripId: trip.id,
+        tripCode: trip.tripCode,
+        vehicleNumber: trip.vehicleNumber,
+        disposalLocationId: trip.disposalLocationId,
+        disposalLocationName: trip.disposalLocationName,
+        amount: 1200 + (index % 4) * 250,
+        method: PaymentMethod.upi,
+        status: status,
+        referenceNumber: 'DEMO-UPI-${(4800 + index).toString()}',
+        createdAt: trip.completedAt ?? trip.scheduledAt,
+      );
+    });
   }
 }

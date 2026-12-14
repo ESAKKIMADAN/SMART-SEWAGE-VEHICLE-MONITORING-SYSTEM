@@ -5,6 +5,7 @@ enum AlertType {
   tripDelay('Trip Delay'),
   missingDisposalPhoto('Missing Disposal Photograph'),
   gpsSignalLoss('GPS Signal Loss'),
+  paymentPending('Payment Pending or Failed'),
   maintenanceReminder('Vehicle Maintenance Reminder'),
   unusualDeviation('Unusual Trip Deviation');
 

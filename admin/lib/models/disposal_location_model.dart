@@ -12,6 +12,9 @@ class DisposalLocationModel {
     required this.contactNumber,
     required this.isOperational,
     required this.instructions,
+    this.loginId = '',
+    this.loginEnabled = true,
+    this.passwordResetRequired = false,
   });
 
   final String id;
@@ -25,6 +28,9 @@ class DisposalLocationModel {
   final String contactNumber;
   final bool isOperational;
   final String instructions;
+  final String loginId;
+  final bool loginEnabled;
+  final bool passwordResetRequired;
 
   DisposalLocationModel copyWith({
     String? id,
@@ -38,6 +44,9 @@ class DisposalLocationModel {
     String? contactNumber,
     bool? isOperational,
     String? instructions,
+    String? loginId,
+    bool? loginEnabled,
+    bool? passwordResetRequired,
   }) {
     return DisposalLocationModel(
       id: id ?? this.id,
@@ -52,6 +61,10 @@ class DisposalLocationModel {
       contactNumber: contactNumber ?? this.contactNumber,
       isOperational: isOperational ?? this.isOperational,
       instructions: instructions ?? this.instructions,
+      loginId: loginId ?? this.loginId,
+      loginEnabled: loginEnabled ?? this.loginEnabled,
+      passwordResetRequired:
+          passwordResetRequired ?? this.passwordResetRequired,
     );
   }
 
@@ -67,5 +80,8 @@ class DisposalLocationModel {
         'contact_number': contactNumber,
         'is_operational': isOperational,
         'instructions': instructions,
+        'login_id': loginId,
+        'login_enabled': loginEnabled,
+        'password_reset_required': passwordResetRequired,
       };
 }

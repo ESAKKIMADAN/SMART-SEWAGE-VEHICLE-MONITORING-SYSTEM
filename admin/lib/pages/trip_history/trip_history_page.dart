@@ -175,6 +175,8 @@ class _TripHistoryPageState extends State<TripHistoryPage> {
                     MapEntry('Driver', t.driverName),
                     MapEntry('Collection Location', t.collectionLocation),
                     MapEntry('Disposal Destination', t.disposalLocationName),
+                    MapEntry(
+                        'Route', '${t.collectionLocation} → ${t.disposalLocationName}'),
                     MapEntry('Scheduled',
                         AppFormatters.formatDateTime(t.scheduledAt)),
                     MapEntry(
@@ -189,7 +191,11 @@ class _TripHistoryPageState extends State<TripHistoryPage> {
                             : 'N/A'),
                     MapEntry('Status', t.status.label),
                     MapEntry(
-                        'Disposal Verification', t.verificationStatus.label),
+                      'FSTP Vehicle Photo',
+                      t.samplePhotoTitle == null
+                          ? 'No photo recorded'
+                          : 'Sample photo placeholder: ${t.samplePhotoTitle}',
+                    ),
                     MapEntry('Instructions', t.instructions),
                   ],
                 ),

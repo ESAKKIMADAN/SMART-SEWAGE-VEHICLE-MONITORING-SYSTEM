@@ -20,6 +20,12 @@ class VehicleModel {
     required this.capacityLitres,
     required this.ownerId,
     required this.ownerName,
+    this.ownerPhone = '',
+    this.ownerEmail = '',
+    this.ownerAddress = '',
+    this.driverName = '',
+    this.driverPhone = '',
+    this.parkingLocation = '',
     this.assignedDriverId,
     this.assignedDriverName,
     required this.insuranceExpiry,
@@ -28,6 +34,8 @@ class VehicleModel {
     this.lastKnownLat,
     this.lastKnownLng,
     this.lastLocationUpdate,
+    this.loginEnabled = true,
+    this.passwordResetRequired = false,
   });
 
   final String id;
@@ -37,6 +45,12 @@ class VehicleModel {
   final int capacityLitres;
   final String ownerId;
   final String ownerName;
+  final String ownerPhone;
+  final String ownerEmail;
+  final String ownerAddress;
+  final String driverName;
+  final String driverPhone;
+  final String parkingLocation;
   final String? assignedDriverId;
   final String? assignedDriverName;
   final DateTime insuranceExpiry;
@@ -45,6 +59,8 @@ class VehicleModel {
   final double? lastKnownLat;
   final double? lastKnownLng;
   final DateTime? lastLocationUpdate;
+  final bool loginEnabled;
+  final bool passwordResetRequired;
 
   bool get isAvailableForTrip =>
       status == VehicleStatus.available || status == VehicleStatus.assigned;
@@ -57,6 +73,12 @@ class VehicleModel {
     int? capacityLitres,
     String? ownerId,
     String? ownerName,
+    String? ownerPhone,
+    String? ownerEmail,
+    String? ownerAddress,
+    String? driverName,
+    String? driverPhone,
+    String? parkingLocation,
     String? assignedDriverId,
     bool clearAssignedDriver = false,
     String? assignedDriverName,
@@ -66,6 +88,8 @@ class VehicleModel {
     double? lastKnownLat,
     double? lastKnownLng,
     DateTime? lastLocationUpdate,
+    bool? loginEnabled,
+    bool? passwordResetRequired,
   }) {
     return VehicleModel(
       id: id ?? this.id,
@@ -75,6 +99,12 @@ class VehicleModel {
       capacityLitres: capacityLitres ?? this.capacityLitres,
       ownerId: ownerId ?? this.ownerId,
       ownerName: ownerName ?? this.ownerName,
+      ownerPhone: ownerPhone ?? this.ownerPhone,
+      ownerEmail: ownerEmail ?? this.ownerEmail,
+      ownerAddress: ownerAddress ?? this.ownerAddress,
+      driverName: driverName ?? this.driverName,
+      driverPhone: driverPhone ?? this.driverPhone,
+      parkingLocation: parkingLocation ?? this.parkingLocation,
       assignedDriverId: clearAssignedDriver
           ? null
           : (assignedDriverId ?? this.assignedDriverId),
@@ -87,6 +117,9 @@ class VehicleModel {
       lastKnownLat: lastKnownLat ?? this.lastKnownLat,
       lastKnownLng: lastKnownLng ?? this.lastKnownLng,
       lastLocationUpdate: lastLocationUpdate ?? this.lastLocationUpdate,
+      loginEnabled: loginEnabled ?? this.loginEnabled,
+      passwordResetRequired:
+          passwordResetRequired ?? this.passwordResetRequired,
     );
   }
 
@@ -98,6 +131,12 @@ class VehicleModel {
         'capacity_litres': capacityLitres,
         'owner_id': ownerId,
         'owner_name': ownerName,
+        'owner_phone': ownerPhone,
+        'owner_email': ownerEmail,
+        'owner_address': ownerAddress,
+        'driver_name': driverName,
+        'driver_phone': driverPhone,
+        'parking_location': parkingLocation,
         'assigned_driver_id': assignedDriverId,
         'assigned_driver_name': assignedDriverName,
         'insurance_expiry': insuranceExpiry.toIso8601String(),
@@ -106,5 +145,7 @@ class VehicleModel {
         'last_known_lat': lastKnownLat,
         'last_known_lng': lastKnownLng,
         'last_location_update': lastLocationUpdate?.toIso8601String(),
+        'login_enabled': loginEnabled,
+        'password_reset_required': passwordResetRequired,
       };
 }
