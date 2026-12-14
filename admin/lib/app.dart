@@ -4,7 +4,6 @@ import 'core/constants/app_constants.dart';
 import 'core/routing/app_routes.dart';
 import 'core/theme/app_theme.dart';
 import 'pages/alerts/alerts_page.dart';
-import 'pages/auth/admin_login_page.dart';
 import 'pages/dashboard/dashboard_page.dart';
 import 'pages/disposal_points/disposal_locations_page.dart';
 import 'pages/fleet_management/fleet_management_page.dart';
@@ -141,8 +140,8 @@ class _PanchayatAdminShellState extends State<PanchayatAdminShell> {
           store: _store,
           initialQuery: _quickSearchQuery,
         ),
-      AppRoute.payments => PaymentsPage(store: _store),
       AppRoute.alerts => AlertsPage(store: _store),
+      AppRoute.payments => PaymentsPage(store: _store),
       AppRoute.reports => ReportsPage(store: _store),
       AppRoute.settings => SettingsPage(
           store: _store,
@@ -153,79 +152,49 @@ class _PanchayatAdminShellState extends State<PanchayatAdminShell> {
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _store,
-      builder: (context, _) {
-        final isDesktop =
-            MediaQuery.of(context).size.width >= AppConstants.desktopBreakpoint;
+    return MaterialApp(
+      title: AppConstants.appName,
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.lightTheme(),
+      home: AnimatedBuilder(
+        animation: _store,
+        builder: (context, _) {
+          final isDesktop =
+              MediaQuery.of(context).size.width >= AppConstants.desktopBreakpoint;
 
-        final sidebar = AdminSidebar(
-          selectedRoute: _selectedRoute,
-          onSelectRoute: (r) => _navigateTo(r),
-          activeAlertCount: _store.activeAlertsCount,
-          pendingVerificationCount: _store.pendingVerificationCount,
-          isDrawer: !isDesktop,
-        );
+          final sidebar = AdminSidebar(
+            selectedRoute: _selectedRoute,
+            onSelectRoute: (r) => _navigateTo(r),
+            activeAlertCount: _store.activeAlertsCount,
+            isDrawer: !isDesktop,
+          );
 
-        return Scaffold(
-          key: _scaffoldKey,
-          drawer: isDesktop ? null : Drawer(child: sidebar),
-          body: Row(
-            children: [
-              if (isDesktop) sidebar,
-              Expanded(
-                child: Column(
-                  children: [
-                    TopNavigationBar(
-                      pageTitle: _selectedRoute.title,
-                      panchayatName: _store.panchayatName,
-                      adminName: _store.adminName,
-                      activeAlertCount: _store.activeAlertsCount,
-                      showMenuButton: !isDesktop,
-                      onOpenDrawer: () =>
-                          _scaffoldKey.currentState?.openDrawer(),
-                      onSearchSubmitted: _handleQuickSearch,
-                      onOpenAlerts: () => _navigateTo(AppRoute.alerts),
-                      onOpenSettings: () => _navigateTo(AppRoute.settings),
-                      onLogout: () => _handleLogout(context),
-                    ),
-                    if (_store.errorMessage != null)
-                      Container(
-                        width: double.infinity,
-                        color: AppTheme.criticalRedBg,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 20,
-                          vertical: 8,
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              Icons.error_outline,
-                              size: 16,
-                              color: AppTheme.criticalRed,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                _store.errorMessage!,
-                                style: const TextStyle(
-                                  color: AppTheme.criticalRed,
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                            IconButton(
-                              onPressed: _store.clearError,
-                              icon: const Icon(
-                                Icons.close,
-                                size: 16,
-                                color: AppTheme.criticalRed,
-                              ),
-                              padding: EdgeInsets.zero,
-                              constraints: const BoxConstraints(),
-                            ),
-                          ],
+          return Scaffold(
+            key: _scaffoldKey,
+            drawer: isDesktop ? null : Drawer(child: sidebar),
+            body: Row(
+              children: [
+                if (isDesktop) sidebar,
+                Expanded(
+                  child: Column(
+                    children: [
+                      TopNavigationBar(
+                        pageTitle: _selectedRoute.title,
+                        panchayatName: _store.panchayatName,
+                        adminName: _store.adminName,
+                        activeAlertCount: _store.activeAlertsCount,
+                        showMenuButton: !isDesktop,
+                        onOpenDrawer: () =>
+                            _scaffoldKey.currentState?.openDrawer(),
+                        onSearchSubmitted: _handleQuickSearch,
+                        onOpenAlerts: () => _navigateTo(AppRoute.alerts),
+                        onOpenSettings: () => _navigateTo(AppRoute.settings),
+                        onLogout: () => _handleLogout(context),
+                      ),
+                      Expanded(
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.all(AppConstants.pagePadding),
+                          child: _buildActivePage(),
                         ),
                       ),
                     Expanded(

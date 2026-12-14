@@ -633,6 +633,12 @@ class _VehiclesPageState extends State<VehiclesPage> {
                 final driverId =
                     existingDriver?.id ??
                     'drv-${DateTime.now().microsecondsSinceEpoch}';
+                final driver = DriverModel(
+                  id: driverId,
+                  panchayatId: widget.store.panchayatId,
+                  name: driverNameCtrl.text.trim(),
+                  mobileNumber: driverPhoneCtrl.text.trim(),
+                  email: existingDriver?.email ?? '',
                 final regUpper = regCtrl.text.trim().toUpperCase();
                 final regSlug = regUpper
                     .toLowerCase()
@@ -653,6 +659,8 @@ class _VehiclesPageState extends State<VehiclesPage> {
                   licenceExpiry:
                       existingDriver?.licenceExpiry ??
                       DateTime.now().add(const Duration(days: 365)),
+                  assignedVehicleId: vehicleId,
+                  assignedVehicleNumber: regCtrl.text.trim().toUpperCase(),
                   loginPin: existingDriver?.loginPin ?? '1234',
                   assignedVehicleId: vehicleId,
                   assignedVehicleNumber: regUpper,

@@ -29,6 +29,18 @@ class DemoPanchayatRepository implements AdminBackendRepository {
     this.adminPhone = AppConstants.defaultAdminPhone,
   });
 
+/// Abstract repository contract for future Supabase PostgreSQL / Realtime integration.
+/// Every query is scoped by [panchayatId] to align with Row Level Security (RLS).
+abstract class PanchayatDataRepository {
+  String get panchayatId;
+  List<VehicleModel> loadVehicles();
+  List<OwnerModel> loadOwners();
+  List<DriverModel> loadDrivers();
+  List<DisposalLocationModel> loadDisposalLocations();
+  List<TripModel> loadTrips();
+  List<PaymentModel> loadPayments(List<TripModel> trips);
+  List<AlertModel> loadAlerts();
+}
   @override
   final String panchayatId;
   final String panchayatName;
@@ -92,6 +104,11 @@ class DemoPanchayatRepository implements AdminBackendRepository {
   Future<void> upsertOwner(OwnerModel owner) async {}
 
   @override
+  List<PaymentModel> loadPayments(List<TripModel> trips) =>
+      DemoData.buildPayments(panchayatId, trips);
+
+  @override
+  List<AlertModel> loadAlerts() => DemoData.buildAlerts(panchayatId);
   Future<void> upsertVehicle(VehicleModel vehicle) async {}
 
   @override
@@ -129,6 +146,15 @@ class DemoPanchayatRepository implements AdminBackendRepository {
 
 /// Central reactive state store for Panchayat Admin (supports Demo & Live Supabase).
 class PanchayatAdminStore extends ChangeNotifier {
+  PanchayatAdminStore({PanchayatDataRepository? repository})
+      : _repository = repository ?? DemoPanchayatRepository() {
+    _vehicles = _repository.loadVehicles();
+    _owners = _repository.loadOwners();
+    _drivers = _repository.loadDrivers();
+    _disposalLocations = _repository.loadDisposalLocations();
+    _trips = _repository.loadTrips();
+    _payments = _repository.loadPayments(_trips);
+    _alerts = _repository.loadAlerts();
   PanchayatAdminStore({
     AdminBackendRepository? repository,
     SharedPreferences? prefs,
@@ -238,6 +264,12 @@ class PanchayatAdminStore extends ChangeNotifier {
   int get ongoingTripsCount => _trips.where((t) => t.status.isOngoing).length;
   int get completedTripsCount =>
       _trips.where((t) => t.status == TripStatus.completed).length;
+  int get completedTripsTodayCount => _trips.where((trip) {
+        final completedAt = trip.completedAt;
+        return trip.status == TripStatus.completed &&
+            completedAt != null &&
+            _isToday(completedAt);
+      }).length;
   int get completedTripsTodayCount => _trips
       .where((trip) =>
           trip.status == TripStatus.completed &&
@@ -248,6 +280,7 @@ class PanchayatAdminStore extends ChangeNotifier {
   double get paymentsTodayTotal => _payments
       .where((payment) =>
           payment.status == PaymentStatus.paid && _isToday(payment.createdAt))
+      .fold(0, (total, payment) => total + payment.amount);
       .fold<double>(0, (total, payment) => total + payment.amount);
   int get pendingVerificationCount => _trips
       .where((t) =>
@@ -546,6 +579,25 @@ class PanchayatAdminStore extends ChangeNotifier {
     }
   }
 
+  bool vehicleNumberExists(String registrationNumber, {String? exceptId}) =>
+      _vehicles.any((vehicle) =>
+          vehicle.id != exceptId &&
+          vehicle.registrationNumber.toUpperCase() ==
+              registrationNumber.toUpperCase());
+
+  void setVehicleLoginEnabled(String vehicleId, bool enabled) {
+    final index = _vehicles.indexWhere((vehicle) => vehicle.id == vehicleId);
+    if (index == -1) return;
+    _vehicles[index] = _vehicles[index].copyWith(loginEnabled: enabled);
+    notifyListeners();
+  }
+
+  void requestVehiclePasswordReset(String vehicleId) {
+    final index = _vehicles.indexWhere((vehicle) => vehicle.id == vehicleId);
+    if (index == -1) return;
+    _vehicles[index] =
+        _vehicles[index].copyWith(passwordResetRequired: true);
+    notifyListeners();
   VehicleModel _attachOwnerContact(VehicleModel v) {
     for (final o in _owners) {
       if (o.id == v.ownerId) {
@@ -615,6 +667,12 @@ class PanchayatAdminStore extends ChangeNotifier {
       _owners[index] = updated;
       for (var i = 0; i < _vehicles.length; i++) {
         if (_vehicles[i].ownerId == updated.id) {
+          _vehicles[i] = _vehicles[i].copyWith(
+            ownerName: updated.name,
+            ownerPhone: updated.mobileNumber,
+            ownerEmail: updated.email,
+            ownerAddress: updated.address,
+          );
           final v = _vehicles[i].copyWith(
             ownerName: updated.name,
             ownerPhone: updated.mobileNumber,
@@ -723,6 +781,8 @@ class PanchayatAdminStore extends ChangeNotifier {
       final linked = _vehicles[vIdx].copyWith(
         assignedDriverId: driver.id,
         assignedDriverName: driver.name,
+        driverName: driver.name,
+        driverPhone: driver.mobileNumber,
       );
       _vehicles[vIdx] = linked;
       _runWrite(() => _repository.upsertVehicle(linked));
@@ -761,6 +821,9 @@ class PanchayatAdminStore extends ChangeNotifier {
     final index =
         _disposalLocations.indexWhere((location) => location.id == locationId);
     if (index == -1) return;
+    _disposalLocations[index] =
+        _disposalLocations[index].copyWith(loginEnabled: enabled);
+    notifyListeners();
     final updated =
         _disposalLocations[index].copyWith(loginEnabled: enabled);
     _disposalLocations[index] = updated;
@@ -772,6 +835,9 @@ class PanchayatAdminStore extends ChangeNotifier {
     final index =
         _disposalLocations.indexWhere((location) => location.id == locationId);
     if (index == -1) return;
+    _disposalLocations[index] =
+        _disposalLocations[index].copyWith(passwordResetRequired: true);
+    notifyListeners();
     final updated =
         _disposalLocations[index].copyWith(passwordResetRequired: true);
     _disposalLocations[index] = updated;
@@ -1010,5 +1076,12 @@ class PanchayatAdminStore extends ChangeNotifier {
     _disposed = true;
     stopRealtime();
     super.dispose();
+  }
+
+  bool _isToday(DateTime date) {
+    final now = DateTime.now();
+    return date.year == now.year &&
+        date.month == now.month &&
+        date.day == now.day;
   }
 }

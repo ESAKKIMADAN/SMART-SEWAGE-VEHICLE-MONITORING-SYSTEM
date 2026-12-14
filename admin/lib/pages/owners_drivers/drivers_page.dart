@@ -31,7 +31,8 @@ class _DriversPageState extends State<DriversPage> {
   Widget build(BuildContext context) {
     final query = _searchController.text.trim().toLowerCase();
     final filtered = widget.store.drivers.where((d) {
-      final matchesQuery = query.isEmpty ||
+      final matchesQuery =
+          query.isEmpty ||
           d.name.toLowerCase().contains(query) ||
           d.mobileNumber.toLowerCase().contains(query) ||
           d.licenceNumber.toLowerCase().contains(query) ||
@@ -75,6 +76,12 @@ class _DriversPageState extends State<DriversPage> {
                   ),
                   SizedBox(
                     width: 200,
+                    child: PopupMenuButton<DriverEmploymentStatus?>(
+                      tooltip: 'Filter drivers by employment status',
+                      onSelected: (status) =>
+                          setState(() => _statusFilter = status),
+                      itemBuilder: (context) => [
+                        const PopupMenuItem(value: null, child: Text('All')),
                     child: DropdownButtonFormField<DriverEmploymentStatus?>(
                       initialValue: _statusFilter,
                       isExpanded: true,
@@ -83,11 +90,34 @@ class _DriversPageState extends State<DriversPage> {
                         const DropdownMenuItem(
                             value: null, child: Text('All Statuses')),
                         ...DriverEmploymentStatus.values.map(
-                          (s) =>
-                              DropdownMenuItem(value: s, child: Text(s.label)),
+                          (status) => PopupMenuItem(
+                            value: status,
+                            child: Text(status.label),
+                          ),
                         ),
                       ],
-                      onChanged: (v) => setState(() => _statusFilter = v),
+                      child: Container(
+                        height: 56,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        decoration: BoxDecoration(
+                          border: Border.all(color: AppTheme.borderSubtle),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.filter_list, size: 18),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Status: ${_statusFilter?.label ?? 'All'}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            const Icon(Icons.arrow_drop_down),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ],
@@ -113,41 +143,60 @@ class _DriversPageState extends State<DriversPage> {
             DataColumn(label: Text('Actions')),
           ],
           rows: filtered.map((d) {
-            return DataRow(cells: [
-              DataCell(Text(d.name,
-                  style: const TextStyle(fontWeight: FontWeight.w600))),
-              DataCell(Text('${d.mobileNumber}\n${d.email}',
-                  style: const TextStyle(fontSize: 12))),
-              DataCell(Text(
-                '${d.licenceNumber}\nExp: ${AppFormatters.formatDate(d.licenceExpiry)}',
-                style: const TextStyle(fontSize: 12),
-              )),
-              DataCell(Text(d.assignedVehicleNumber ?? 'Unassigned')),
-              DataCell(StatusBadge(
-                label: d.employmentStatus.label,
-                tone: AppFormatters.driverStatusTone(d.employmentStatus),
-              )),
-              DataCell(Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    tooltip: 'View Details & Trip History',
-                    icon: const Icon(Icons.visibility_outlined, size: 18),
-                    onPressed: () => _showDriverDetails(context, d),
+            return DataRow(
+              cells: [
+                DataCell(
+                  Text(
+                    d.name,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
-                  IconButton(
-                    tooltip: 'Assign Vehicle',
-                    icon: const Icon(Icons.local_shipping_outlined, size: 18),
-                    onPressed: () => _openAssignVehicleDialog(context, d),
+                ),
+                DataCell(
+                  Text(
+                    '${d.mobileNumber}\n${d.email}',
+                    style: const TextStyle(fontSize: 12),
                   ),
-                  IconButton(
-                    tooltip: 'Edit Driver',
-                    icon: const Icon(Icons.edit_outlined, size: 18),
-                    onPressed: () => _openDriverForm(context, existing: d),
+                ),
+                DataCell(
+                  Text(
+                    '${d.licenceNumber}\nExp: ${AppFormatters.formatDate(d.licenceExpiry)}',
+                    style: const TextStyle(fontSize: 12),
                   ),
-                ],
-              )),
-            ]);
+                ),
+                DataCell(Text(d.assignedVehicleNumber ?? 'Unassigned')),
+                DataCell(
+                  StatusBadge(
+                    label: d.employmentStatus.label,
+                    tone: AppFormatters.driverStatusTone(d.employmentStatus),
+                  ),
+                ),
+                DataCell(
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: 'View Details & Trip History',
+                        icon: const Icon(Icons.visibility_outlined, size: 18),
+                        onPressed: () => _showDriverDetails(context, d),
+                      ),
+                      IconButton(
+                        tooltip: 'Assign Vehicle',
+                        icon: const Icon(
+                          Icons.local_shipping_outlined,
+                          size: 18,
+                        ),
+                        onPressed: () => _openAssignVehicleDialog(context, d),
+                      ),
+                      IconButton(
+                        tooltip: 'Edit Driver',
+                        icon: const Icon(Icons.edit_outlined, size: 18),
+                        onPressed: () => _openDriverForm(context, existing: d),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            );
           }).toList(),
         ),
       ],
@@ -159,7 +208,10 @@ class _DriversPageState extends State<DriversPage> {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(d.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+        title: Text(
+          d.name,
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
         content: SizedBox(
           width: 520,
           child: SingleChildScrollView(
@@ -170,24 +222,31 @@ class _DriversPageState extends State<DriversPage> {
                 Text('Email: ${d.email}'),
                 Text('Licence Number: ${d.licenceNumber}'),
                 Text(
-                    'Licence Expiry: ${AppFormatters.formatDate(d.licenceExpiry)}'),
+                  'Licence Expiry: ${AppFormatters.formatDate(d.licenceExpiry)}',
+                ),
                 Text(
-                    'Assigned Vehicle: ${d.assignedVehicleNumber ?? 'Unassigned'}'),
+                  'Assigned Vehicle: ${d.assignedVehicleNumber ?? 'Unassigned'}',
+                ),
                 Text('Employment Status: ${d.employmentStatus.label}'),
                 const Divider(height: 24),
-                Text('Trip History (${trips.length})',
-                    style: const TextStyle(fontWeight: FontWeight.w700)),
+                Text(
+                  'Trip History (${trips.length})',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
                 const SizedBox(height: 8),
                 if (trips.isEmpty)
                   const Text('No trips recorded for this driver.')
                 else
-                  ...trips.take(5).map(
+                  ...trips
+                      .take(5)
+                      .map(
                         (t) => ListTile(
                           dense: true,
                           contentPadding: EdgeInsets.zero,
                           title: Text('${t.tripCode} • ${t.vehicleNumber}'),
                           subtitle: Text(
-                              '${t.collectionLocation} → ${t.disposalLocationName}'),
+                            '${t.collectionLocation} → ${t.disposalLocationName}',
+                          ),
                           trailing: StatusBadge(
                             label: t.status.label,
                             tone: AppFormatters.tripStatusTone(t.status),
@@ -209,7 +268,9 @@ class _DriversPageState extends State<DriversPage> {
   }
 
   Future<void> _openAssignVehicleDialog(
-      BuildContext context, DriverModel d) async {
+    BuildContext context,
+    DriverModel d,
+  ) async {
     String? selectedVehicleId = d.assignedVehicleId;
     await showDialog<void>(
       context: context,
@@ -226,8 +287,7 @@ class _DriversPageState extends State<DriversPage> {
                 ...widget.store.vehicles.map(
                   (v) => DropdownMenuItem(
                     value: v.id,
-                    child:
-                        Text('${v.registrationNumber} (${v.status.label})'),
+                    child: Text('${v.registrationNumber} (${v.status.label})'),
                   ),
                 ),
               ],
@@ -255,20 +315,25 @@ class _DriversPageState extends State<DriversPage> {
     );
   }
 
-  Future<void> _openDriverForm(BuildContext context,
-      {DriverModel? existing}) async {
+  Future<void> _openDriverForm(
+    BuildContext context, {
+    DriverModel? existing,
+  }) async {
     final formKey = GlobalKey<FormState>();
     final nameCtrl = TextEditingController(text: existing?.name ?? '');
     final phoneCtrl = TextEditingController(text: existing?.mobileNumber ?? '');
     final emailCtrl = TextEditingController(text: existing?.email ?? '');
+    final licenceCtrl = TextEditingController(
+      text: existing?.licenceNumber ?? '',
+    );
     final licenceCtrl =
         TextEditingController(text: existing?.licenceNumber ?? '');
     final pinCtrl = TextEditingController(text: existing?.loginPin ?? '');
     var licenceExpiry =
-        existing?.licenceExpiry ?? DateTime.now().add(const Duration(days: 365));
+        existing?.licenceExpiry ??
+        DateTime.now().add(const Duration(days: 365));
     var selectedVehicleId = existing?.assignedVehicleId;
-    var empStatus =
-        existing?.employmentStatus ?? DriverEmploymentStatus.active;
+    var empStatus = existing?.employmentStatus ?? DriverEmploymentStatus.active;
 
     await showDialog<void>(
       context: context,
@@ -285,8 +350,9 @@ class _DriversPageState extends State<DriversPage> {
                   children: [
                     TextFormField(
                       controller: nameCtrl,
-                      decoration:
-                          const InputDecoration(labelText: 'Driver Name *'),
+                      decoration: const InputDecoration(
+                        labelText: 'Driver Name *',
+                      ),
                       validator: (v) => (v == null || v.trim().isEmpty)
                           ? 'Driver name is required'
                           : null,
@@ -294,8 +360,9 @@ class _DriversPageState extends State<DriversPage> {
                     const SizedBox(height: 12),
                     TextFormField(
                       controller: phoneCtrl,
-                      decoration:
-                          const InputDecoration(labelText: 'Mobile Number *'),
+                      decoration: const InputDecoration(
+                        labelText: 'Mobile Number *',
+                      ),
                       validator: (v) => (v == null || v.trim().length < 10)
                           ? 'Valid mobile number required'
                           : null,
@@ -311,8 +378,9 @@ class _DriversPageState extends State<DriversPage> {
                     const SizedBox(height: 12),
                     TextFormField(
                       controller: licenceCtrl,
-                      decoration:
-                          const InputDecoration(labelText: 'Licence Number *'),
+                      decoration: const InputDecoration(
+                        labelText: 'Licence Number *',
+                      ),
                       validator: (v) => (v == null || v.trim().isEmpty)
                           ? 'Licence number is required'
                           : null,
@@ -350,18 +418,26 @@ class _DriversPageState extends State<DriversPage> {
                       },
                       icon: const Icon(Icons.calendar_today, size: 16),
                       label: Text(
-                          'Licence Expiry: ${AppFormatters.formatDate(licenceExpiry)}'),
+                        'Licence Expiry: ${AppFormatters.formatDate(licenceExpiry)}',
+                      ),
                     ),
                     const SizedBox(height: 12),
                     DropdownButtonFormField<String?>(
                       initialValue: selectedVehicleId,
-                      decoration:
-                          const InputDecoration(labelText: 'Assigned Vehicle'),
+                      decoration: const InputDecoration(
+                        labelText: 'Assigned Vehicle',
+                      ),
                       items: [
                         const DropdownMenuItem(
-                            value: null, child: Text('Unassigned')),
-                        ...widget.store.vehicles.map((v) => DropdownMenuItem(
-                            value: v.id, child: Text(v.registrationNumber))),
+                          value: null,
+                          child: Text('Unassigned'),
+                        ),
+                        ...widget.store.vehicles.map(
+                          (v) => DropdownMenuItem(
+                            value: v.id,
+                            child: Text(v.registrationNumber),
+                          ),
+                        ),
                       ],
                       onChanged: (v) =>
                           setDialogState(() => selectedVehicleId = v),
@@ -370,10 +446,15 @@ class _DriversPageState extends State<DriversPage> {
                     DropdownButtonFormField<DriverEmploymentStatus>(
                       initialValue: empStatus,
                       decoration: const InputDecoration(
-                          labelText: 'Employment Status *'),
+                        labelText: 'Employment Status *',
+                      ),
                       items: DriverEmploymentStatus.values
-                          .map((s) =>
-                              DropdownMenuItem(value: s, child: Text(s.label)))
+                          .map(
+                            (s) => DropdownMenuItem(
+                              value: s,
+                              child: Text(s.label),
+                            ),
+                          )
                           .toList(),
                       onChanged: (s) {
                         if (s != null) setDialogState(() => empStatus = s);
@@ -394,6 +475,9 @@ class _DriversPageState extends State<DriversPage> {
                 if (!formKey.currentState!.validate()) return;
                 final veh = selectedVehicleId == null
                     ? null
+                    : widget.store.vehicles.firstWhere(
+                        (v) => v.id == selectedVehicleId,
+                      );
                     : widget.store.vehicles
                         .firstWhere((v) => v.id == selectedVehicleId);
                 final pinText = pinCtrl.text.trim();
@@ -401,7 +485,8 @@ class _DriversPageState extends State<DriversPage> {
                     ? pinText
                     : (existing == null ? '1234' : existing.loginPin);
                 final model = DriverModel(
-                  id: existing?.id ??
+                  id:
+                      existing?.id ??
                       'drv-${DateTime.now().millisecondsSinceEpoch}',
                   authUserId: existing?.authUserId,
                   panchayatId: widget.store.panchayatId,

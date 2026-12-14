@@ -1,4 +1,6 @@
 {
+    "name": "admin",
+    "short_name": "admin",
     "name": "panchayat_admin",
     "short_name": "panchayat_admin",
     "start_url": ".",

@@ -1,3 +1,4 @@
+import 'package:admin/app.dart';
 import 'package:panchayat_admin/app.dart';
 import 'package:panchayat_admin/core/theme/app_theme.dart';
 import 'package:panchayat_admin/services/panchayat_admin_store.dart';
@@ -10,6 +11,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(const PanchayatAdminApp());
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.lightTheme(),

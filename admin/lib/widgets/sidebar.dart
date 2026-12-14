@@ -11,14 +11,12 @@ class AdminSidebar extends StatelessWidget {
     required this.selectedRoute,
     required this.onSelectRoute,
     required this.activeAlertCount,
-    required this.pendingVerificationCount,
     this.isDrawer = false,
   });
 
   final AppRoute selectedRoute;
   final ValueChanged<AppRoute> onSelectRoute;
   final int activeAlertCount;
-  final int pendingVerificationCount;
   final bool isDrawer;
 
   @override
@@ -101,6 +99,8 @@ class AdminSidebar extends StatelessWidget {
                 itemBuilder: (context, index) {
                   final route = AppRoute.values[index];
                   final isSelected = route == selectedRoute;
+                  final badgeCount =
+                      route == AppRoute.alerts ? activeAlertCount : 0;
                   final badgeCount = switch (route) {
                     AppRoute.alerts => activeAlertCount,
                     AppRoute.tripHistory => pendingVerificationCount,
