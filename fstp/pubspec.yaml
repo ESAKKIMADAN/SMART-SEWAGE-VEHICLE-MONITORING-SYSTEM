@@ -1,0 +1,40 @@
+name: ssvms_fstp
+description: "SSVMS FSTP Security App - gate security app for Faecal Sludge Treatment Plants (Chengalpattu Smart Sewage Vehicle Monitoring System)."
+publish_to: 'none'
+
+version: 1.0.0+1
+
+# Same SDK and package versions as the Driver app (vehicle/) so both APKs
+# build with the same Flutter toolchain.
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  cupertino_icons: ^1.0.8
+  supabase_flutter: ^2.18.3
+  shared_preferences: ^2.5.6
+  camera: ^0.12.2
+  qr_flutter: ^4.1.0
+  google_mlkit_text_recognition: ^1.0.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/images/tn_logo.png
+  fonts:
+    - family: Google Sans
+      fonts:
+        - asset: assets/fonts/GoogleSans-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/GoogleSans-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/GoogleSans-Bold.ttf
+          weight: 700
