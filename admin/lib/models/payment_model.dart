@@ -29,6 +29,7 @@ class PaymentModel {
     required this.status,
     required this.referenceNumber,
     required this.createdAt,
+    this.isProviderVerified = false,
   });
 
   final String id;
@@ -43,19 +44,23 @@ class PaymentModel {
   final PaymentStatus status;
   final String referenceNumber;
   final DateTime createdAt;
+  final bool isProviderVerified;
+
+  bool get isVerifiedPaid => status == PaymentStatus.paid && isProviderVerified;
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'panchayat_id': panchayatId,
-        'trip_id': tripId,
-        'trip_code': tripCode,
-        'vehicle_number': vehicleNumber,
-        'disposal_location_id': disposalLocationId,
-        'disposal_location_name': disposalLocationName,
-        'amount': amount,
-        'method': method.name,
-        'status': status.name,
-        'reference_number': referenceNumber,
-        'created_at': createdAt.toIso8601String(),
-      };
+    'id': id,
+    'panchayat_id': panchayatId,
+    'trip_id': tripId,
+    'trip_code': tripCode,
+    'vehicle_number': vehicleNumber,
+    'disposal_location_id': disposalLocationId,
+    'disposal_location_name': disposalLocationName,
+    'amount': amount,
+    'method': method.name,
+    'status': status.name,
+    'reference_number': referenceNumber,
+    'created_at': createdAt.toIso8601String(),
+    'is_provider_verified': isProviderVerified,
+  };
 }

@@ -3,9 +3,10 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../../services/panchayat_admin_store.dart';
 import '../owners_drivers/drivers_page.dart';
+import '../owners_drivers/owners_page.dart';
 import '../vehicles/vehicles_page.dart';
 
-enum FleetManagementSection { vehicles, drivers }
+enum FleetManagementSection { vehicles, drivers, owners }
 
 class FleetManagementPage extends StatefulWidget {
   const FleetManagementPage({
@@ -48,11 +49,8 @@ class _FleetManagementPageState extends State<FleetManagementPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                'Manage your vehicles and drivers in one place.',
-                style: TextStyle(
-                  color: AppTheme.textSecondary,
-                  fontSize: 13,
-                ),
+                'Manage vehicles, drivers, and registered owners in one place.',
+                style: TextStyle(color: AppTheme.textSecondary, fontSize: 13),
               ),
               const SizedBox(height: 12),
               SegmentedButton<FleetManagementSection>(
@@ -66,6 +64,11 @@ class _FleetManagementPageState extends State<FleetManagementPage> {
                     value: FleetManagementSection.drivers,
                     icon: Icon(Icons.badge_outlined),
                     label: Text('Drivers'),
+                  ),
+                  ButtonSegment(
+                    value: FleetManagementSection.owners,
+                    icon: Icon(Icons.business_outlined),
+                    label: Text('Owners'),
                   ),
                 ],
                 selected: {_section},
@@ -83,9 +86,14 @@ class _FleetManagementPageState extends State<FleetManagementPage> {
             store: widget.store,
             initialQuery: widget.initialQuery,
           )
-        else
+        else if (_section == FleetManagementSection.drivers)
           DriversPage(
             key: const ValueKey(FleetManagementSection.drivers),
+            store: widget.store,
+          )
+        else
+          OwnersPage(
+            key: const ValueKey(FleetManagementSection.owners),
             store: widget.store,
           ),
       ],

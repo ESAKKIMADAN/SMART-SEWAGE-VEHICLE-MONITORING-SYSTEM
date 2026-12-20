@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/vehicle_model.dart';
-import '../../models/owner_model.dart';
 import '../../models/driver_model.dart';
 import '../../services/panchayat_admin_store.dart';
 import '../../widgets/common_dialog.dart';
@@ -24,6 +23,8 @@ class VehiclesPage extends StatefulWidget {
 class _VehiclesPageState extends State<VehiclesPage> {
   late TextEditingController _searchController;
   VehicleStatus? _statusFilter;
+  int _pageIndex = 0;
+  static const int _pageSize = 10;
 
   @override
   void initState() {
@@ -67,7 +68,7 @@ class _VehiclesPageState extends State<VehiclesPage> {
             DataColumn(label: Text('Status')),
             DataColumn(label: Text('Actions')),
           ],
-          rows: filtered.map((v) {
+          rows: filtered.skip(_pageIndex * _pageSize).take(_pageSize).map((v) {
             return DataRow(
               cells: [
                 DataCell(
@@ -154,6 +155,10 @@ class _VehiclesPageState extends State<VehiclesPage> {
             );
           }).toList(),
         ),
+        if (filtered.length > _pageSize) ...[
+          const SizedBox(height: 12),
+          _buildPagination(filtered.length),
+        ],
       ],
     );
   }
@@ -220,7 +225,7 @@ class _VehiclesPageState extends State<VehiclesPage> {
                 width: 260,
                 child: TextField(
                   controller: _searchController,
-                  onChanged: (_) => setState(() {}),
+                  onChanged: (_) => setState(() => _pageIndex = 0),
                   decoration: const InputDecoration(
                     hintText: 'Search by Reg. No., owner, driver...',
                     prefixIcon: Icon(Icons.search, size: 18),
@@ -231,8 +236,10 @@ class _VehiclesPageState extends State<VehiclesPage> {
                 width: 200,
                 child: PopupMenuButton<VehicleStatus?>(
                   tooltip: 'Filter vehicles by status',
-                  onSelected: (status) =>
-                      setState(() => _statusFilter = status),
+                  onSelected: (status) => setState(() {
+                    _statusFilter = status;
+                    _pageIndex = 0;
+                  }),
                   itemBuilder: (context) => [
                     const PopupMenuItem(value: null, child: Text('All')),
                     ...VehicleStatus.values.map(
@@ -282,6 +289,34 @@ class _VehiclesPageState extends State<VehiclesPage> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildPagination(int totalCount) {
+    final pageCount = (totalCount / _pageSize).ceil();
+    final currentPage = _pageIndex.clamp(0, pageCount - 1);
+    final start = currentPage * _pageSize + 1;
+    final end = (start + _pageSize - 1).clamp(0, totalCount);
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.end,
+      children: [
+        Text('Showing $start–$end of $totalCount'),
+        IconButton(
+          tooltip: 'Previous page',
+          onPressed: currentPage == 0
+              ? null
+              : () => setState(() => _pageIndex = currentPage - 1),
+          icon: const Icon(Icons.chevron_left),
+        ),
+        Text('${currentPage + 1} / $pageCount'),
+        IconButton(
+          tooltip: 'Next page',
+          onPressed: currentPage >= pageCount - 1
+              ? null
+              : () => setState(() => _pageIndex = currentPage + 1),
+          icon: const Icon(Icons.chevron_right),
+        ),
+      ],
     );
   }
 
@@ -407,18 +442,7 @@ class _VehiclesPageState extends State<VehiclesPage> {
     final capCtrl = TextEditingController(
       text: (existing?.capacityLitres ?? 5000).toString(),
     );
-    final ownerNameCtrl = TextEditingController(
-      text: existing?.ownerName ?? '',
-    );
-    final ownerPhoneCtrl = TextEditingController(
-      text: existing?.ownerPhone.replaceAll(RegExp(r'\D'), '') ?? '',
-    );
-    final ownerEmailCtrl = TextEditingController(
-      text: existing?.ownerEmail ?? '',
-    );
-    final ownerAddressCtrl = TextEditingController(
-      text: existing?.ownerAddress ?? '',
-    );
+    var selectedOwnerId = existing?.ownerId;
     final driverNameCtrl = TextEditingController(
       text: existing?.driverName.isNotEmpty == true
           ? existing!.driverName
@@ -494,54 +518,68 @@ class _VehiclesPageState extends State<VehiclesPage> {
                     const Align(
                       alignment: Alignment.centerLeft,
                       child: Text(
-                        'Owner details',
+                        'Registered owner',
                         style: TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),
                     const SizedBox(height: 12),
-                    TextFormField(
-                      controller: ownerNameCtrl,
+                    DropdownButtonFormField<String>(
+                      initialValue: selectedOwnerId,
+                      isExpanded: true,
                       decoration: const InputDecoration(
-                        labelText: 'Owner Name *',
+                        labelText: 'Select registered owner *',
                       ),
-                      validator: _requiredValidator('Owner name'),
+                      items: widget.store.owners
+                          .where(
+                            (owner) =>
+                                owner.isActive || owner.id == selectedOwnerId,
+                          )
+                          .map(
+                            (owner) => DropdownMenuItem(
+                              value: owner.id,
+                              child: Text(
+                                '${owner.name}${owner.isActive ? '' : ' (Inactive)'}',
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (value) =>
+                          setDialogState(() => selectedOwnerId = value),
+                      validator: (value) => value == null
+                          ? 'Select an active registered owner'
+                          : null,
                     ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: ownerPhoneCtrl,
-                      keyboardType: TextInputType.phone,
-                      decoration: const InputDecoration(
-                        labelText: 'Owner Phone (10 digits) *',
+                    const SizedBox(height: 8),
+                    if (widget.store.owners.isEmpty)
+                      const Text(
+                        'Add an owner in the Owners tab before registering a vehicle.',
+                        style: TextStyle(
+                          color: AppTheme.warningOrange,
+                          fontSize: 12,
+                        ),
+                      )
+                    else
+                      Builder(
+                        builder: (context) {
+                          final selected = widget.store.owners
+                              .where((owner) => owner.id == selectedOwnerId)
+                              .firstOrNull;
+                          if (selected == null) {
+                            return const SizedBox.shrink();
+                          }
+                          return Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              '${selected.mobileNumber}  •  ${selected.registrationDetails}',
+                              style: const TextStyle(
+                                color: AppTheme.textSecondary,
+                                fontSize: 12,
+                              ),
+                            ),
+                          );
+                        },
                       ),
-                      validator: _phoneValidator,
-                    ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: ownerEmailCtrl,
-                      keyboardType: TextInputType.emailAddress,
-                      decoration: const InputDecoration(
-                        labelText: 'Owner Email (optional)',
-                      ),
-                      validator: (value) {
-                        final email = (value ?? '').trim();
-                        if (email.isNotEmpty &&
-                            !RegExp(
-                              r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
-                            ).hasMatch(email)) {
-                          return 'Enter a valid email address';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: ownerAddressCtrl,
-                      maxLines: 2,
-                      decoration: const InputDecoration(
-                        labelText: 'Owner Address *',
-                      ),
-                      validator: _requiredValidator('Owner address'),
-                    ),
                     const Divider(height: 28),
                     const Align(
                       alignment: Alignment.centerLeft,
@@ -600,29 +638,9 @@ class _VehiclesPageState extends State<VehiclesPage> {
                 final vehicleId =
                     existing?.id ??
                     'veh-${DateTime.now().microsecondsSinceEpoch}';
-                final ownerId =
-                    existing?.ownerId ??
-                    'own-${DateTime.now().microsecondsSinceEpoch}';
-                final matchingOwners = widget.store.owners
-                    .where((owner) => owner.id == ownerId)
-                    .toList();
-                final owner = OwnerModel(
-                  id: ownerId,
-                  panchayatId: widget.store.panchayatId,
-                  name: ownerNameCtrl.text.trim(),
-                  mobileNumber: ownerPhoneCtrl.text.trim(),
-                  email: ownerEmailCtrl.text.trim(),
-                  address: ownerAddressCtrl.text.trim(),
-                  registrationDetails: matchingOwners.isEmpty
-                      ? 'Not provided'
-                      : matchingOwners.first.registrationDetails,
-                  isActive: true,
+                final owner = widget.store.owners.firstWhere(
+                  (owner) => owner.id == selectedOwnerId,
                 );
-                if (existing == null) {
-                  widget.store.addOwner(owner);
-                } else {
-                  widget.store.updateOwner(owner);
-                }
 
                 final matchingDrivers = widget.store.drivers
                     .where((driver) => driver.id == existing?.assignedDriverId)

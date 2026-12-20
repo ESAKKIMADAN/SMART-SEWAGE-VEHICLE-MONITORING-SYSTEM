@@ -12,11 +12,6 @@ enum AppRoute {
     icon: Icons.local_shipping_outlined,
     selectedIcon: Icons.local_shipping,
   ),
-  owners(
-    title: 'Owner Management',
-    icon: Icons.business_outlined,
-    selectedIcon: Icons.business,
-  ),
   disposalLocations(
     title: 'FSTP / Disposal Sites',
     icon: Icons.pin_drop_outlined,

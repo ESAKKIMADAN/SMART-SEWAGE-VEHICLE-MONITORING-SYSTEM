@@ -8,7 +8,6 @@ import 'pages/dashboard/dashboard_page.dart';
 import 'pages/disposal_points/disposal_locations_page.dart';
 import 'pages/fleet_management/fleet_management_page.dart';
 import 'pages/live_gps/live_monitoring_page.dart';
-import 'pages/owners_drivers/owners_page.dart';
 import 'pages/payments/payments_page.dart';
 import 'pages/reports/reports_page.dart';
 import 'pages/settings/settings_page.dart';
@@ -84,7 +83,6 @@ class _PanchayatAdminAppState extends State<PanchayatAdminApp> {
           store: _store,
           initialQuery: _quickSearchQuery,
         ),
-      AppRoute.owners => OwnersPage(store: _store),
       AppRoute.disposalLocations => DisposalLocationsPage(store: _store),
       AppRoute.liveMonitoring => LiveMonitoringPage(store: _store),
       AppRoute.tripHistory => TripHistoryPage(

@@ -31,9 +31,7 @@ class AdminSidebar extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
               decoration: const BoxDecoration(
                 color: AppTheme.navySidebarDark,
-                border: Border(
-                  bottom: BorderSide(color: Color(0xFF1E3A5F)),
-                ),
+                border: Border(bottom: BorderSide(color: Color(0xFF1E3A5F))),
               ),
               child: Row(
                 children: [
@@ -81,13 +79,17 @@ class AdminSidebar extends StatelessWidget {
             ),
             Expanded(
               child: ListView.builder(
-                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
+                padding: const EdgeInsets.symmetric(
+                  vertical: 12,
+                  horizontal: 10,
+                ),
                 itemCount: AppRoute.values.length,
                 itemBuilder: (context, index) {
                   final route = AppRoute.values[index];
                   final isSelected = route == selectedRoute;
-                  final badgeCount =
-                      route == AppRoute.alerts ? activeAlertCount : 0;
+                  final badgeCount = route == AppRoute.alerts
+                      ? activeAlertCount
+                      : 0;
 
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 4),
@@ -166,14 +168,15 @@ class AdminSidebar extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(14),
               decoration: const BoxDecoration(
-                border: Border(
-                  top: BorderSide(color: Color(0xFF1E3A5F)),
-                ),
+                border: Border(top: BorderSide(color: Color(0xFF1E3A5F))),
               ),
               child: const Row(
                 children: [
-                  Icon(Icons.shield_outlined,
-                      size: 16, color: Color(0xFF94A3B8)),
+                  Icon(
+                    Icons.shield_outlined,
+                    size: 16,
+                    color: Color(0xFF94A3B8),
+                  ),
                   SizedBox(width: 8),
                   Expanded(
                     child: Text(

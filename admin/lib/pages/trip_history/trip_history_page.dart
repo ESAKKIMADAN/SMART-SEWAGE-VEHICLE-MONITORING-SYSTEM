@@ -84,6 +84,7 @@ class _TripHistoryPageState extends State<TripHistoryPage> {
                 width: 200,
                 child: DropdownButtonFormField<String?>(
                   initialValue: _driverFilter,
+                  isExpanded: true,
                   decoration: const InputDecoration(labelText: 'Driver'),
                   items: [
                     const DropdownMenuItem(value: null, child: Text('All Drivers')),
@@ -97,6 +98,7 @@ class _TripHistoryPageState extends State<TripHistoryPage> {
                 width: 190,
                 child: DropdownButtonFormField<TripStatus?>(
                   initialValue: _statusFilter,
+                  isExpanded: true,
                   decoration: const InputDecoration(labelText: 'Status'),
                   items: [
                     const DropdownMenuItem(

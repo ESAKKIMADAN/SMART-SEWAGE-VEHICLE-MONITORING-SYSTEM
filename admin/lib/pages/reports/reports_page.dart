@@ -324,15 +324,9 @@ class _ReportsPageState extends State<ReportsPage> {
       case ReportCategory.paymentSummary:
         return [
           ('Trips in report', '${tripsInRange.length}'),
-          ('Payments in report', '${paymentsInRange.length}'),
-          (
-            'Paid amount',
-            'Rs. ${paymentsInRange.where((payment) => payment.status == PaymentStatus.paid).fold<double>(0, (total, payment) => total + payment.amount).toStringAsFixed(0)}',
-          ),
-          (
-            'Pending / failed amount',
-            'Rs. ${paymentsInRange.where((payment) => payment.status != PaymentStatus.paid).fold<double>(0, (total, payment) => total + payment.amount).toStringAsFixed(0)}',
-          ),
+          ('Sample payment records', '${paymentsInRange.length}'),
+          ('Verified revenue', 'Unavailable — no live payment source'),
+          ('Pending / failed totals', 'Unavailable — no live payment source'),
         ];
       case ReportCategory.alertSummary:
         return [
@@ -347,6 +341,7 @@ class _ReportsPageState extends State<ReportsPage> {
     final rows = <List<String>>[
       [
         'Record Type',
+        'Data Source',
         'Trip ID',
         'Vehicle',
         'Driver',
@@ -360,6 +355,7 @@ class _ReportsPageState extends State<ReportsPage> {
       ...trips.map(
         (trip) => [
           'Trip',
+          'Illustrative demo data',
           trip.tripCode,
           trip.vehicleNumber,
           trip.driverName,
@@ -374,6 +370,7 @@ class _ReportsPageState extends State<ReportsPage> {
       ...payments.map(
         (payment) => [
           'Payment',
+          'Illustrative test data - not verified revenue',
           payment.tripCode,
           payment.vehicleNumber,
           '',

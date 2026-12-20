@@ -9,6 +9,8 @@ class OwnerModel {
     required this.address,
     required this.registrationDetails,
     required this.isActive,
+    this.contactPerson = '',
+    this.panchayatName = '',
   });
 
   final String id;
@@ -19,6 +21,8 @@ class OwnerModel {
   final String address;
   final String registrationDetails;
   final bool isActive;
+  final String contactPerson;
+  final String panchayatName;
 
   OwnerModel copyWith({
     String? id,
@@ -29,6 +33,8 @@ class OwnerModel {
     String? address,
     String? registrationDetails,
     bool? isActive,
+    String? contactPerson,
+    String? panchayatName,
   }) {
     return OwnerModel(
       id: id ?? this.id,
@@ -39,17 +45,21 @@ class OwnerModel {
       address: address ?? this.address,
       registrationDetails: registrationDetails ?? this.registrationDetails,
       isActive: isActive ?? this.isActive,
+      contactPerson: contactPerson ?? this.contactPerson,
+      panchayatName: panchayatName ?? this.panchayatName,
     );
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'panchayat_id': panchayatId,
-        'name': name,
-        'mobile_number': mobileNumber,
-        'email': email,
-        'address': address,
-        'registration_details': registrationDetails,
-        'is_active': isActive,
-      };
+    'id': id,
+    'panchayat_id': panchayatId,
+    'name': name,
+    'mobile_number': mobileNumber,
+    'email': email,
+    'address': address,
+    'registration_details': registrationDetails,
+    'is_active': isActive,
+    'contact_person': contactPerson,
+    'panchayat_name': panchayatName,
+  };
 }

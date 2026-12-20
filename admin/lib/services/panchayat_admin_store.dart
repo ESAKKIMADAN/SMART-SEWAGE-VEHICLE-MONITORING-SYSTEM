@@ -90,6 +90,7 @@ class PanchayatAdminStore extends ChangeNotifier {
   bool _notifyDailyDigest = false;
 
   String get panchayatId => _repository.panchayatId;
+  bool get isDemoData => _repository is DemoPanchayatRepository;
   String get panchayatName => _panchayatName;
   String get panchayatCode => _panchayatCode;
   String get district => _district;
@@ -130,10 +131,13 @@ class PanchayatAdminStore extends ChangeNotifier {
             _isToday(completedAt);
       }).length;
   int get paymentsTodayCount =>
-      _payments.where((payment) => _isToday(payment.createdAt)).length;
+      _payments
+          .where((payment) =>
+              payment.isVerifiedPaid && _isToday(payment.createdAt))
+          .length;
   double get paymentsTodayTotal => _payments
       .where((payment) =>
-          payment.status == PaymentStatus.paid && _isToday(payment.createdAt))
+          payment.isVerifiedPaid && _isToday(payment.createdAt))
       .fold(0, (total, payment) => total + payment.amount);
   int get pendingVerificationCount => _trips
       .where((t) =>
@@ -189,6 +193,21 @@ class PanchayatAdminStore extends ChangeNotifier {
 
   List<VehicleModel> vehiclesForOwner(String ownerId) =>
       _vehicles.where((v) => v.ownerId == ownerId).toList();
+
+  bool ownerRegistrationExists(String registrationDetails, {String? exceptId}) {
+    final normalized = registrationDetails.trim().toUpperCase();
+    return normalized.isNotEmpty &&
+        _owners.any((owner) =>
+            owner.id != exceptId &&
+            owner.registrationDetails.trim().toUpperCase() == normalized);
+  }
+
+  void setOwnerActive(String ownerId, bool isActive) {
+    final index = _owners.indexWhere((owner) => owner.id == ownerId);
+    if (index == -1) return;
+    _owners[index] = _owners[index].copyWith(isActive: isActive);
+    notifyListeners();
+  }
 
   List<TripModel> tripsForVehicle(String vehicleId) =>
       _trips.where((t) => t.vehicleId == vehicleId).toList();

@@ -119,11 +119,12 @@ class _DashboardPageState extends State<DashboardPage> {
                 ),
                 StatCard(
                   title: 'Payments Today',
-                  value: '${store.paymentsTodayCount}',
+                  value: store.isDemoData ? '—' : '${store.paymentsTodayCount}',
                   icon: Icons.payments_outlined,
                   accentColor: AppTheme.infoBlue,
-                  subtitle:
-                      'Paid total Rs. ${store.paymentsTodayTotal.toStringAsFixed(0)}',
+                  subtitle: store.isDemoData
+                      ? 'Live payment data unavailable'
+                      : 'Paid total Rs. ${store.paymentsTodayTotal.toStringAsFixed(0)}',
                   onTap: () => widget.onNavigate(AppRoute.payments),
                 ),
                 StatCard(
