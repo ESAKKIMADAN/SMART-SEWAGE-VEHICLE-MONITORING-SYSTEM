@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:flutter/foundation.dart';
 
 import '../models/alert_model.dart';
@@ -45,6 +43,9 @@ abstract class DriverBackendRepository {
 
   Future<DriverBundle> fetchDriverBundle({String? driverId});
 
+  /// Creates a new trip on the backend and returns the persisted [TripModel].
+  Future<TripModel> createTrip(TripModel trip);
+
   Future<void> updateTrip(TripModel trip);
 
   Future<void> updateVehicleLocation({
@@ -56,13 +57,6 @@ abstract class DriverBackendRepository {
   });
 
   Future<void> insertGpsLog(GpsPointModel point);
-
-  Future<String> uploadDisposalPhoto({
-    required String tripId,
-    required String panchayatId,
-    required Uint8List bytes,
-    required String fileName,
-  });
 
   Future<void> createAlert(AlertModel alert);
 

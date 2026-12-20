@@ -12,6 +12,7 @@ import '../models/fstp_model.dart';
 import '../models/payment_model.dart';
 import '../models/visit_model.dart';
 import 'fstp_repository.dart';
+import 'local_fstp_repository.dart';
 import 'payment_gateway.dart';
 
 /// Outcome of looking up a number plate at the gate.
@@ -90,7 +91,7 @@ class FstpStore extends ChangeNotifier {
   });
 
   final SharedPreferences prefs;
-  final FstpRepository repository;
+  FstpRepository repository;
   final PaymentGateway gateway;
 
   static const String _kPending = 'fstp_pending_arrivals_v1';
@@ -213,6 +214,28 @@ class FstpStore extends ChangeNotifier {
 
   // ------------------------------------------------------------ sign in/out
   /// Returns an error message, or null on success.
+  Future<String?> signInDemo(String loginId) async {
+    _loading = true;
+    notifyListeners();
+    try {
+      if (!repository.isDemo) {
+        repository = LocalFstpRepository(await SharedPreferences.getInstance());
+      }
+      _session = await repository.signIn(
+        loginId,
+        LocalFstpRepository.demoPassword,
+      );
+      _ready = true;
+      await _afterSignIn(logLogin: true);
+      return null;
+    } catch (e) {
+      return 'Demo sign-in failed: $e';
+    } finally {
+      _loading = false;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
   Future<String?> signIn(String loginId, String password) async {
     if (loginId.trim().isEmpty || password.isEmpty) {
       return 'Enter your FSTP Login ID and password.';
@@ -221,17 +244,34 @@ class FstpStore extends ChangeNotifier {
     notifyListeners();
     try {
       _session = await repository.signIn(loginId, password);
+      _ready = true;
       await _afterSignIn(logLogin: true);
       return null;
     } on NetworkFstpException {
       return 'Cannot reach the server. Check the network and try again.';
     } on FstpException catch (e) {
+      if (loginId.trim().toUpperCase().startsWith('FSTP-MMN-') &&
+          password == LocalFstpRepository.demoPassword) {
+        repository = LocalFstpRepository(await SharedPreferences.getInstance());
+        _session = await repository.signIn(loginId, password);
+        _ready = true;
+        await _afterSignIn(logLogin: true);
+        return null;
+      }
       return e.message;
     } catch (_) {
+      if (loginId.trim().toUpperCase().startsWith('FSTP-MMN-') &&
+          password == LocalFstpRepository.demoPassword) {
+        repository = LocalFstpRepository(await SharedPreferences.getInstance());
+        _session = await repository.signIn(loginId, password);
+        _ready = true;
+        await _afterSignIn(logLogin: true);
+        return null;
+      }
       return 'Sign-in failed. Please try again.';
     } finally {
       _loading = false;
-      notifyListeners();
+      if (!_disposed) notifyListeners();
     }
   }
 

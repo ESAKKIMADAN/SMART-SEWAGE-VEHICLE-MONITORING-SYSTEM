@@ -1,0 +1,27 @@
+name: ssvms_mobile_gate
+description: "Unified Field App combining Driver (Vehicle) and FSTP Security portals."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  sewage_vehicle_app:
+    path: ../vehicle
+  ssvms_fstp:
+    path: ../fstp
+  supabase_flutter: ^2.18.3
+  shared_preferences: ^2.5.6
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/images/tn_logo.png

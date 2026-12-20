@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -220,8 +218,35 @@ class SupabaseDriverRepository implements DriverBackendRepository {
   }
 
   @override
+  Future<TripModel> createTrip(TripModel trip) async {
+    final payload = trip.toJson();
+    try {
+      final row = await _client.from('trips').insert(payload).select().single();
+      return TripModel.fromJson(Map<String, dynamic>.from(row));
+    } catch (_) {
+      // Fallback if optional Developer 2 columns (customer_phone, amount, payment_status)
+      // are not yet added on the remote table.
+      final core = Map<String, dynamic>.from(payload)
+        ..remove('customer_phone')
+        ..remove('amount')
+        ..remove('payment_status');
+      final row = await _client.from('trips').insert(core).select().single();
+      return TripModel.fromJson(Map<String, dynamic>.from(row));
+    }
+  }
+
+  @override
   Future<void> updateTrip(TripModel trip) async {
-    await _client.from('trips').update(trip.toJson()).eq('id', trip.id);
+    final payload = trip.toJson();
+    try {
+      await _client.from('trips').update(payload).eq('id', trip.id);
+    } catch (_) {
+      final core = Map<String, dynamic>.from(payload)
+        ..remove('customer_phone')
+        ..remove('amount')
+        ..remove('payment_status');
+      await _client.from('trips').update(core).eq('id', trip.id);
+    }
   }
 
   @override
@@ -246,27 +271,6 @@ class SupabaseDriverRepository implements DriverBackendRepository {
   @override
   Future<void> insertGpsLog(GpsPointModel point) async {
     await _client.from('gps_logs').insert(point.toJson());
-  }
-
-  @override
-  Future<String> uploadDisposalPhoto({
-    required String tripId,
-    required String panchayatId,
-    required Uint8List bytes,
-    required String fileName,
-  }) async {
-    final safeName = fileName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
-    final storagePath =
-        '$panchayatId/$tripId/${DateTime.now().millisecondsSinceEpoch}_$safeName';
-    await _client.storage.from(disposalBucket).uploadBinary(
-          storagePath,
-          bytes,
-          fileOptions: const FileOptions(
-            contentType: 'image/jpeg',
-            upsert: true,
-          ),
-        );
-    return storagePath;
   }
 
   @override

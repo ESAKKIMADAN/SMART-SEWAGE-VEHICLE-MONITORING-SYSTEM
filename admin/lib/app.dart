@@ -4,6 +4,7 @@ import 'core/constants/app_constants.dart';
 import 'core/routing/app_routes.dart';
 import 'core/theme/app_theme.dart';
 import 'pages/alerts/alerts_page.dart';
+import 'pages/auth/admin_login_page.dart';
 import 'pages/dashboard/dashboard_page.dart';
 import 'pages/disposal_points/disposal_locations_page.dart';
 import 'pages/fleet_management/fleet_management_page.dart';
@@ -29,6 +30,7 @@ class _PanchayatAdminAppState extends State<PanchayatAdminApp> {
   final PanchayatAdminStore _store = PanchayatAdminStore();
   AppRoute _selectedRoute = AppRoute.dashboard;
   String _quickSearchQuery = '';
+  bool _signedIn = false;
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
   @override
@@ -63,13 +65,10 @@ class _PanchayatAdminAppState extends State<PanchayatAdminApp> {
       confirmLabel: 'Logout',
     );
     if (ok && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-              'Demo session ended. Real sign-out will use Supabase Auth once connected.'),
-        ),
-      );
-      _navigateTo(AppRoute.dashboard);
+      setState(() {
+        _signedIn = false;
+        _selectedRoute = AppRoute.dashboard;
+      });
     }
   }
 
@@ -105,7 +104,11 @@ class _PanchayatAdminAppState extends State<PanchayatAdminApp> {
       title: AppConstants.appName,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme(),
-      home: AnimatedBuilder(
+      home: !_signedIn
+          ? AdminLoginPage(
+              onSignedIn: () => setState(() => _signedIn = true),
+            )
+          : AnimatedBuilder(
         animation: _store,
         builder: (context, _) {
           final isDesktop =

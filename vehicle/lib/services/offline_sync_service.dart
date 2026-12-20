@@ -30,6 +30,17 @@ class OfflineSyncService {
 
   Future<void> enqueue(SyncOperationType type, Map<String, dynamic> payload) async {
     final queue = loadQueue();
+    if (type == SyncOperationType.gpsLog) {
+      final tripId = payload['trip_id'];
+      final recordedAt = payload['recorded_at'];
+      final isDuplicate = queue.any(
+        (item) =>
+            item.type == SyncOperationType.gpsLog &&
+            item.payload['trip_id'] == tripId &&
+            item.payload['recorded_at'] == recordedAt,
+      );
+      if (isDuplicate) return;
+    }
     queue.add(
       SyncQueueItem(
         id: '${DateTime.now().microsecondsSinceEpoch}_${queue.length}',

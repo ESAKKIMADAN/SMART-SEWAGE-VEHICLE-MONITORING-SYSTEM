@@ -31,21 +31,21 @@ class AdminSidebar extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
               decoration: const BoxDecoration(
                 color: AppTheme.navySidebarDark,
-                border: Border(bottom: BorderSide(color: Color(0xFF1E3A5F))),
+                border: Border(bottom: BorderSide(color: Color(0xFF148540))),
               ),
               child: Row(
                 children: [
                   Container(
-                    width: 38,
-                    height: 38,
+                    width: 40,
+                    height: 40,
+                    padding: const EdgeInsets.all(3),
                     decoration: BoxDecoration(
-                      color: AppTheme.primaryBlue,
+                      color: Colors.white,
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(
-                      Icons.water_drop_outlined,
-                      color: Colors.white,
-                      size: 22,
+                    child: Image.asset(
+                      'assets/images/tn_logo.png',
+                      fit: BoxFit.contain,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -66,7 +66,7 @@ class AdminSidebar extends StatelessWidget {
                         Text(
                           'Panchayat Admin',
                           style: TextStyle(
-                            color: Color(0xFF94A3B8),
+                            color: Color(0xFFD1FAE5),
                             fontSize: 11.5,
                             fontWeight: FontWeight.w500,
                           ),

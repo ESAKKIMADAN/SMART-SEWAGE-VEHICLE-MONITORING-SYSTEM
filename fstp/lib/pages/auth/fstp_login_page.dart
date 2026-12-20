@@ -45,11 +45,19 @@ class _FstpLoginPageState extends State<FstpLoginPage> {
     });
   }
 
-  void _fill(String id) {
+  Future<void> _fill(String id) async {
+    if (_busy) return;
     setState(() {
       _idCtrl.text = id;
       _pwCtrl.text = LocalFstpRepository.demoPassword;
+      _busy = true;
       _error = null;
+    });
+    final err = await widget.store.signInDemo(id);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _error = err;
     });
   }
 
@@ -173,7 +181,7 @@ class _FstpLoginPageState extends State<FstpLoginPage> {
                       ),
                     ),
                   ),
-                  if (demo) ...[
+                  ...[
                     const SizedBox(height: 14),
                     Card(
                       child: Padding(

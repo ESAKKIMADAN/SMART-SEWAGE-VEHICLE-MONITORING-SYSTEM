@@ -1,99 +1,58 @@
 import '../../models/trip_model.dart';
 
-/// Pure validation & transition engine for the 7-stage trip lifecycle.
+/// Enforces the sequential Developer 2 trip lifecycle:
+/// JOURNEY_STARTED > AT_PICKUP > LOADING > PICKUP_COMPLETED >
+/// EN_ROUTE_TO_FSTP > AT_FSTP > PAYMENT_PENDING > PAYMENT_SUCCESS > COMPLETED.
 class TripStateMachine {
   TripStateMachine._();
 
-  static const Map<TripStatus, TripStatus> _nextStage = {
-    TripStatus.assigned: TripStatus.started,
-    TripStatus.started: TripStatus.collectionCompleted,
-    TripStatus.collectionCompleted: TripStatus.inTransit,
-    TripStatus.inTransit: TripStatus.disposalPending,
-    TripStatus.disposalPending: TripStatus.completed,
+  static const Map<TripStatus, List<TripStatus>> _allowedNext = {
+    TripStatus.journeyStarted: [
+      TripStatus.atPickup,
+      TripStatus.pickupCompleted,
+      TripStatus.enRouteToFstp,
+    ],
+    TripStatus.atPickup: [TripStatus.loading, TripStatus.enRouteToFstp],
+    TripStatus.loading: [TripStatus.pickupCompleted, TripStatus.enRouteToFstp],
+    TripStatus.pickupCompleted: [TripStatus.enRouteToFstp],
+    TripStatus.enRouteToFstp: [TripStatus.atFstp],
+    TripStatus.atFstp: [TripStatus.paymentPending, TripStatus.paymentSuccess],
+    TripStatus.paymentPending: [
+      TripStatus.paymentSuccess,
+      TripStatus.paymentFailed,
+    ],
+    TripStatus.paymentFailed: [
+      TripStatus.paymentPending,
+      TripStatus.paymentSuccess,
+    ],
+    TripStatus.paymentSuccess: [TripStatus.completed],
+    TripStatus.completed: [],
   };
 
-  static const Map<TripStatus, int> _progressByStage = {
-    TripStatus.assigned: 0,
-    TripStatus.started: 15,
-    TripStatus.collectionCompleted: 40,
-    TripStatus.inTransit: 65,
-    TripStatus.disposalPending: 85,
-    TripStatus.completed: 100,
-    TripStatus.cancelled: 0,
-  };
-
-  /// Returns the next sequential stage for an ongoing trip, or null if terminal.
-  static TripStatus? nextStageFor(TripStatus current) => _nextStage[current];
-
-  /// Returns true if transitioning from [from] to [to] is valid.
-  static bool canTransition(TripStatus from, TripStatus to) {
-    if (from == TripStatus.completed || from == TripStatus.cancelled) {
-      return false;
-    }
-    if (to == TripStatus.cancelled) return true;
-    return _nextStage[from] == to;
+  static bool canTransition(TripStatus current, TripStatus next) {
+    return _allowedNext[current]?.contains(next) ?? false;
   }
 
-  /// Validates whether [trip] can move to [targetStatus]. Returns null if valid,
-  /// or an actionable error message if blocked.
-  static String? validateTransition(
-    TripModel trip,
-    TripStatus targetStatus, {
-    bool allowCompletionWithoutPhotoOverride = false,
-    String overrideReason = '',
-  }) {
-    if (!canTransition(trip.status, targetStatus)) {
-      return 'Cannot transition from ${trip.status.label} to ${targetStatus.label}.';
+  static String? validateTransition(TripModel trip, TripStatus next) {
+    if (next == TripStatus.completed && !trip.isPaid) {
+      return 'End Trip is locked until payment is confirmed (Paid).';
     }
-    if (targetStatus == TripStatus.completed &&
-        !trip.hasDisposalPhoto &&
-        !trip.mlVerified &&
-        !allowCompletionWithoutPhotoOverride) {
-      return 'Scan vehicle & number plate via live ML scanner before completing the trip.';
-    }
-    if (targetStatus == TripStatus.completed &&
-        !trip.hasDisposalPhoto &&
-        !trip.mlVerified &&
-        allowCompletionWithoutPhotoOverride &&
-        overrideReason.trim().length < 5) {
-      return 'Provide a brief reason (at least 5 characters) when completing without live verification.';
+    if (!canTransition(trip.status, next)) {
+      return 'Cannot move from ${trip.status.label} to ${next.label}.';
     }
     return null;
   }
 
-  /// Applies a validated transition and updates timestamps & progress percent.
   static TripModel applyTransition(
     TripModel trip,
-    TripStatus targetStatus, {
+    TripStatus next, {
     DateTime? now,
-    bool allowCompletionWithoutPhotoOverride = false,
-    String overrideReason = '',
   }) {
-    final error = validateTransition(
-      trip,
-      targetStatus,
-      allowCompletionWithoutPhotoOverride: allowCompletionWithoutPhotoOverride,
-      overrideReason: overrideReason,
-    );
-    if (error != null) {
-      throw StateError(error);
-    }
-
-    final timestamp = now ?? DateTime.now();
+    final ts = now ?? DateTime.now();
     return trip.copyWith(
-      status: targetStatus,
-      progressPercent: _progressByStage[targetStatus] ?? trip.progressPercent,
-      startedAt: targetStatus == TripStatus.started
-          ? (trip.startedAt ?? timestamp)
-          : trip.startedAt,
-      completedAt: targetStatus == TripStatus.completed
-          ? timestamp
-          : trip.completedAt,
-      verificationRemarks: allowCompletionWithoutPhotoOverride &&
-              !trip.hasDisposalPhoto &&
-              overrideReason.trim().isNotEmpty
-          ? 'Driver completion override: ${overrideReason.trim()}'
-          : trip.verificationRemarks,
+      status: next,
+      startedAt: trip.startedAt ?? ts,
+      completedAt: next == TripStatus.completed ? ts : trip.completedAt,
     );
   }
 }

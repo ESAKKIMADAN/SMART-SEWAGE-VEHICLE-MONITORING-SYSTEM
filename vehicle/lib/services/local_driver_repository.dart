@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -136,6 +135,18 @@ class LocalDriverRepository implements DriverBackendRepository {
   }
 
   @override
+  Future<TripModel> createTrip(TripModel trip) async {
+    final state = _readOrSeed();
+    final trips = (state['trips'] as List<dynamic>)
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+    trips.insert(0, trip.toJson());
+    state['trips'] = trips;
+    await _saveState(state);
+    return trip;
+  }
+
+  @override
   Future<void> updateTrip(TripModel trip) async {
     final state = _readOrSeed();
     final trips = (state['trips'] as List<dynamic>)
@@ -185,16 +196,6 @@ class LocalDriverRepository implements DriverBackendRepository {
     }
     state['gps_logs'] = logs;
     await _saveState(state);
-  }
-
-  @override
-  Future<String> uploadDisposalPhoto({
-    required String tripId,
-    required String panchayatId,
-    required Uint8List bytes,
-    required String fileName,
-  }) async {
-    return 'local://disposal-photos/$panchayatId/$tripId/${DateTime.now().millisecondsSinceEpoch}_$fileName';
   }
 
   @override
@@ -276,42 +277,6 @@ class LocalDriverRepository implements DriverBackendRepository {
 
     final trips = [
       TripModel(
-        id: 'trip-01',
-        panchayatId: panchayatId,
-        tripCode: 'TRP-CGL-101',
-        vehicleId: vehicle.id,
-        vehicleNumber: vehicle.registrationNumber,
-        driverId: driver.id,
-        driverName: driver.name,
-        collectionLocation: 'Ward 4 Old Bus Stand Septic Tank, Chengalpattu',
-        collectionLat: 12.6921,
-        collectionLng: 79.9760,
-        disposalLocationId: 'disp-01',
-        disposalLocationName: 'Chengalpattu FSTP & STP Plant',
-        scheduledAt: now.add(const Duration(minutes: 15)),
-        status: TripStatus.assigned,
-        instructions:
-            'Empty septic tank (~5,000 L) and take directly to Chengalpattu plant.',
-      ),
-      TripModel(
-        id: 'trip-02',
-        panchayatId: panchayatId,
-        tripCode: 'TRP-CGL-102',
-        vehicleId: vehicle.id,
-        vehicleNumber: vehicle.registrationNumber,
-        driverId: driver.id,
-        driverName: driver.name,
-        collectionLocation: 'Singaperumal Koil Public Toilet Block',
-        collectionLat: 12.7615,
-        collectionLng: 80.0028,
-        disposalLocationId: 'disp-02',
-        disposalLocationName: 'Maraimalai Nagar STP Station',
-        scheduledAt: now.add(const Duration(hours: 4)),
-        status: TripStatus.assigned,
-        instructions:
-            'Afternoon shift clearance. Meet ward supervisor at gate.',
-      ),
-      TripModel(
         id: 'trip-00',
         panchayatId: panchayatId,
         tripCode: 'TRP-CGL-098',
@@ -319,26 +284,16 @@ class LocalDriverRepository implements DriverBackendRepository {
         vehicleNumber: vehicle.registrationNumber,
         driverId: driver.id,
         driverName: driver.name,
-        collectionLocation: 'Chengalpattu Government Hospital Quarter',
-        collectionLat: 12.6875,
-        collectionLng: 79.9812,
+        collectionAddress: 'Chengalpattu Government Hospital Quarter',
+        customerPhone: '9876543210',
         disposalLocationId: 'disp-01',
         disposalLocationName: 'Chengalpattu FSTP & STP Plant',
         scheduledAt: now.subtract(const Duration(days: 1, hours: 2)),
         startedAt: now.subtract(const Duration(days: 1, hours: 1, minutes: 50)),
         completedAt: now.subtract(const Duration(days: 1, hours: 1)),
         status: TripStatus.completed,
-        instructions: 'Completed yesterday morning.',
-        progressPercent: 100,
-        samplePhotoTitle: 'live_shot_cgl_098.jpg',
-        photoTimestamp: now.subtract(const Duration(days: 1, hours: 1, minutes: 5)),
-        photoLat: 12.6819,
-        photoLng: 79.9888,
-        mlVerified: true,
-        mlLabels: 'Sewage Tanker Vehicle, Disposal Site',
-        mlConfidence: 0.91,
-        verificationStatus: DisposalVerificationStatus.approved,
-        verificationRemarks: 'Verified inside Chengalpattu FSTP geofence.',
+        amount: 1200,
+        paymentStatus: 'Paid',
       ),
     ];
 

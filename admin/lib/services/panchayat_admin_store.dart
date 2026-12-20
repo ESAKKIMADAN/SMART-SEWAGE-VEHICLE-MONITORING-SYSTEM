@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/constants/app_constants.dart';
 import '../data/demo_data.dart';
@@ -65,6 +66,105 @@ class PanchayatAdminStore extends ChangeNotifier {
     _trips = _repository.loadTrips();
     _payments = _repository.loadPayments(_trips);
     _alerts = _repository.loadAlerts();
+    if (const String.fromEnvironment('SUPABASE_URL').isNotEmpty) {
+      _loadFromSupabase();
+    }
+  }
+
+  Future<void> _loadFromSupabase() async {
+    try {
+      final client = Supabase.instance.client;
+      final vRows = await client.from('vehicles').select();
+      final dRows = await client.from('disposal_locations').select();
+      final tRows = await client.from('trips').select();
+
+      _vehicles = (vRows as List).map<VehicleModel>((r) {
+        final m = r as Map<String, dynamic>;
+        return VehicleModel(
+          id: m['id']?.toString() ?? '',
+          panchayatId: m['panchayat_id']?.toString() ?? AppConstants.defaultPanchayatId,
+          registrationNumber: m['registration_number']?.toString() ?? '',
+          ownerId: '',
+          ownerName: m['owner_name']?.toString() ?? 'SSVMS Fleet',
+          driverName: m['driver_name']?.toString() ?? 'Driver',
+          ownerPhone: '',
+          driverPhone: m['driver_phone']?.toString() ?? '',
+          parkingLocation: 'Panchayat Yard',
+          status: VehicleStatus.available,
+          capacityLitres: 5000,
+          vehicleType: 'Vacuum Tanker',
+          insuranceExpiry: DateTime.now().add(const Duration(days: 365)),
+          fitnessExpiry: DateTime.now().add(const Duration(days: 365)),
+        );
+      }).toList();
+
+      _disposalLocations = (dRows as List).map<DisposalLocationModel>((r) {
+        final m = r as Map<String, dynamic>;
+        return DisposalLocationModel(
+          id: m['id']?.toString() ?? '',
+          panchayatId: m['panchayat_id']?.toString() ?? AppConstants.defaultPanchayatId,
+          name: m['name']?.toString() ?? '',
+          address: m['fstp_code']?.toString() ?? '',
+          latitude: (m['latitude'] as num?)?.toDouble() ?? 12.7925,
+          longitude: (m['longitude'] as num?)?.toDouble() ?? 80.0258,
+          geofenceRadiusMeters: 200,
+          contactPerson: 'FSTP Officer',
+          contactNumber: '9876543210',
+          isOperational: m['is_active'] == true,
+          instructions: '',
+        );
+      }).toList();
+
+      final vehicleById = {for (final v in _vehicles) v.id: v};
+      final fstpById = {for (final d in _disposalLocations) d.id: d};
+
+      _trips = (tRows as List).map<TripModel>((r) {
+        final m = r as Map<String, dynamic>;
+        final vId = m['vehicle_id']?.toString() ?? '';
+        final dId = m['disposal_location_id']?.toString() ?? '';
+        final matchedVehicle = vehicleById[vId];
+        final matchedFstp = fstpById[dId];
+        return TripModel(
+          id: m['id']?.toString() ?? '',
+          tripCode: m['trip_code']?.toString() ?? '',
+          panchayatId: AppConstants.defaultPanchayatId,
+          vehicleId: vId,
+          vehicleNumber:
+              m['vehicle_number']?.toString() ??
+              matchedVehicle?.registrationNumber ??
+              '',
+          driverId: m['driver_id']?.toString() ?? '',
+          driverName:
+              m['driver_name']?.toString() ??
+              matchedVehicle?.driverName ??
+              '',
+          collectionLocation: m['collection_address']?.toString() ?? '',
+          disposalLocationId: dId,
+          disposalLocationName:
+              m['disposal_location_name']?.toString() ??
+              matchedFstp?.name ??
+              '',
+          status: TripStatus.values.first,
+          scheduledAt:
+              DateTime.tryParse(m['started_at']?.toString() ?? '') ??
+              DateTime.now(),
+          instructions: '',
+          startedAt:
+              DateTime.tryParse(m['started_at']?.toString() ?? '') ??
+              DateTime.now(),
+          completedAt: DateTime.tryParse(m['completed_at']?.toString() ?? ''),
+        );
+      }).toList();
+
+      _owners = [];
+      _drivers = [];
+      _payments = [];
+      _alerts = [];
+
+      notifyListeners();
+    } catch (_) {
+      // Keep fallback data if Supabase is unreachable
+    }
   }
 
   final PanchayatDataRepository _repository;

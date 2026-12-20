@@ -164,13 +164,16 @@ class AppStrings {
 
   String tripStatusLabel(TripStatus status) {
     return switch (status) {
-      TripStatus.assigned => t('Scheduled', 'திட்டமிட்டது'),
-      TripStatus.started => t('Going to Customer', 'வாடிக்கையாளர் இடத்திற்கு'),
-      TripStatus.collectionCompleted => t('Work Done', 'வேலை முடிந்தது'),
-      TripStatus.inTransit => t('Going to Release Place', 'இறக்கும் இடத்திற்கு'),
-      TripStatus.disposalPending => t('Take Photo & Finish', 'புகைப்படம் எடு'),
-      TripStatus.completed => t('Finished', 'முடிந்தது'),
-      TripStatus.cancelled => t('Cancelled', 'ரத்து'),
+      TripStatus.journeyStarted => t('Journey Started', 'பயணம் தொடங்கியது'),
+      TripStatus.atPickup => t('At Pickup', 'வாடிக்கையாளர் இடத்தில்'),
+      TripStatus.loading => t('Loading', 'ஏற்றப்படுகிறது'),
+      TripStatus.pickupCompleted => t('Pickup Completed', 'ஏற்றுதல் முடிந்தது'),
+      TripStatus.enRouteToFstp => t('Going to FSTP', 'FSTP-க்கு செல்கிறது'),
+      TripStatus.atFstp => t('At FSTP Gate', 'FSTP வாயிலில்'),
+      TripStatus.paymentPending => t('Payment Pending', 'கட்டணம் நிலுவை'),
+      TripStatus.paymentSuccess => t('Payment Paid', 'கட்டணம் செலுத்தப்பட்டது'),
+      TripStatus.paymentFailed => t('Payment Failed', 'கட்டணம் தோல்வி'),
+      TripStatus.completed => t('Completed', 'முடிந்தது'),
     };
   }
 

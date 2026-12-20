@@ -4,16 +4,17 @@ import 'package:flutter/material.dart';
 class AppTheme {
   AppTheme._();
 
-  // Brand & Surface Colors
-  static const Color navySidebar = Color(0xFF0F223D);
-  static const Color navySidebarDark = Color(0xFF0A172B);
-  static const Color navySidebarHighlight = Color(0xFF1B3A63);
+  // Brand & Surface Colors (aligned with Driver base UI)
+  static const Color navySidebar = Color(0xFF0B6E31);
+  static const Color navySidebarDark = Color(0xFF085224);
+  static const Color navySidebarHighlight = Color(0xFF148540);
 
-  static const Color primaryBlue = Color(0xFF1565C0);
-  static const Color primaryBlueLight = Color(0xFFE3F2FD);
+  static const Color primaryBlue = Color(0xFF0B6E31);
+  static const Color primaryBlueLight = Color(0xFFECFDF3);
 
-  static const Color mainBackground = Color(0xFFFFFFFF);
-  static const Color contentSectionBg = Color(0xFFF5F7FA);
+  static const Color mainBackground = Color(0xFFF6F8F7);
+  static const Color contentSectionBg = Color(0xFFF6F8F7);
+  static const Color cardSurface = Color(0xFFFFFFFF);
   static const Color borderSubtle = Color(0xFFE2E8F0);
 
   // Semantic Status Colors
@@ -49,7 +50,7 @@ class AppTheme {
       colorScheme: colorScheme,
       scaffoldBackgroundColor: mainBackground,
       cardTheme: CardThemeData(
-        color: mainBackground,
+        color: cardSurface,
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
@@ -84,7 +85,7 @@ class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: mainBackground,
+        fillColor: cardSurface,
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         border: OutlineInputBorder(
