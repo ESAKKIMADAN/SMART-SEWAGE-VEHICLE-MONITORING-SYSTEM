@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -68,7 +70,19 @@ class PanchayatAdminStore extends ChangeNotifier {
     _alerts = _repository.loadAlerts();
     if (const String.fromEnvironment('SUPABASE_URL').isNotEmpty) {
       _loadFromSupabase();
+      _syncTimer = Timer.periodic(
+        const Duration(seconds: 8),
+        (_) => _loadFromSupabase(),
+      );
     }
+  }
+
+  Timer? _syncTimer;
+
+  @override
+  void dispose() {
+    _syncTimer?.cancel();
+    super.dispose();
   }
 
   Future<void> _loadFromSupabase() async {
@@ -250,6 +264,16 @@ class PanchayatAdminStore extends ChangeNotifier {
   void addVehicle(VehicleModel vehicle) {
     _vehicles.insert(0, vehicle);
     notifyListeners();
+    if (const String.fromEnvironment('SUPABASE_URL').isNotEmpty) {
+      Supabase.instance.client.from('vehicles').insert({
+        'registration_number': vehicle.registrationNumber,
+        'driver_name': vehicle.driverName,
+        'driver_phone': vehicle.driverPhone,
+        'owner_name': vehicle.ownerName,
+        'pin': '1234',
+        'is_active': true,
+      }).then((_) => _loadFromSupabase()).catchError((_) {});
+    }
   }
 
   void updateVehicle(VehicleModel updated) {
@@ -410,6 +434,19 @@ class PanchayatAdminStore extends ChangeNotifier {
   void addDisposalLocation(DisposalLocationModel location) {
     _disposalLocations.insert(0, location);
     notifyListeners();
+    if (const String.fromEnvironment('SUPABASE_URL').isNotEmpty) {
+      final fstpCode = 'FSTP-${DateTime.now().millisecondsSinceEpoch % 10000}';
+      Supabase.instance.client.from('disposal_locations').insert({
+        'fstp_code': fstpCode,
+        'name': location.name,
+        'address': location.address,
+        'latitude': location.latitude,
+        'longitude': location.longitude,
+        'pin': '1234',
+        'is_active': location.isOperational,
+        'is_operational': location.isOperational,
+      }).then((_) => _loadFromSupabase()).catchError((_) {});
+    }
   }
 
   void updateDisposalLocation(DisposalLocationModel updated) {

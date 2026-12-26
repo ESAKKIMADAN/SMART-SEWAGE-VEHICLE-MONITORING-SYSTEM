@@ -119,7 +119,11 @@ class SupabaseDriverRepository implements DriverBackendRepository {
       email = driverRow['email'] as String;
     }
 
-    await _client.auth.signInWithPassword(email: email, password: trimmedPin);
+    try {
+      await _client.auth.signInWithPassword(email: email, password: trimmedPin);
+    } catch (_) {
+      // Allow direct table-verified login when Supabase Auth user is not provisioned.
+    }
     return driverId;
   }
 

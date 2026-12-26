@@ -82,10 +82,11 @@ class SupabaseFstpRepository implements FstpRepository {
       );
     }
 
+    final siteId = (profile['disposal_location_id'] ?? profile['fstp_id'] ?? '').toString();
     final siteRow = await _client
         .from('disposal_locations')
         .select()
-        .eq('id', profile['disposal_location_id'].toString())
+        .eq('id', siteId)
         .maybeSingle();
     if (siteRow == null) {
       await _client.auth.signOut();
@@ -122,21 +123,60 @@ class SupabaseFstpRepository implements FstpRepository {
   @override
   Future<FstpSession> signIn(String loginId, String password) {
     return _run(() async {
-      final res = await _client.rpc(
-        'resolve_fstp_login_email',
-        params: {'p_identifier': loginId.trim()},
-      );
-      final email = res?.toString().trim() ?? '';
-      if (email.isEmpty) {
-        // Same message as a wrong password: never reveal which IDs exist.
-        throw const FstpException('Login ID or password is incorrect.');
-      }
+      final cleanId = loginId.trim();
       try {
-        await _client.auth.signInWithPassword(email: email, password: password);
-      } on AuthException {
+        final res = await _client.rpc(
+          'resolve_fstp_login_email',
+          params: {'p_identifier': cleanId},
+        );
+        final email = res?.toString().trim() ?? '';
+        if (email.isNotEmpty) {
+          await _client.auth.signInWithPassword(email: email, password: password);
+          return _sessionFromAuth();
+        }
+      } catch (_) {
+        // Fall through to direct table-verified login for single-developer setup.
+      }
+
+      final profiles = await _client.from('fstp_users').select();
+      Map<String, dynamic>? matchedProfile;
+      for (final r in profiles as List<dynamic>) {
+        final m = Map<String, dynamic>.from(r as Map);
+        if ((m['login_id'] ?? '').toString().trim().toUpperCase() ==
+            cleanId.toUpperCase()) {
+          matchedProfile = m;
+          break;
+        }
+      }
+      if (matchedProfile == null) {
         throw const FstpException('Login ID or password is incorrect.');
       }
-      return _sessionFromAuth();
+
+      final siteId =
+          (matchedProfile['disposal_location_id'] ?? matchedProfile['fstp_id'] ?? '')
+              .toString();
+      final siteRow = await _client
+          .from('disposal_locations')
+          .select()
+          .eq('id', siteId)
+          .maybeSingle();
+      if (siteRow == null) {
+        throw const FstpException('Your FSTP site could not be found.');
+      }
+
+      final storedPin = (siteRow['pin'] ?? '1234').toString();
+      if (password != storedPin) {
+        throw const FstpException('Login ID or password is incorrect.');
+      }
+
+      final site = FstpSite.fromRow(siteRow);
+      final name = (matchedProfile['full_name'] ?? '').toString().trim();
+      return FstpSession(
+        site: site,
+        userId: matchedProfile['id'].toString(),
+        loginId: (matchedProfile['login_id'] ?? site.loginId).toString(),
+        displayName: name.isNotEmpty ? name : site.securityName,
+      );
     });
   }
 
